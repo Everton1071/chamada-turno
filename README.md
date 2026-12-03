@@ -35,18 +35,22 @@ A base de cada mês é o **arquivo de folgas da empresa** (.xlsx).
 3. **Cadastre as férias:** também em **Equipe**, informe o colaborador, o início e o fim. Quem está de férias não aparece como escalado.
 4. **Faça a chamada do turno:** em **Turno** aparecem os escalados da noite. Toque no nome para lançar:
    - Ausência (a definir depois)
-   - Falta
+   - Falta injustificada
    - Atestado
    - Banco de horas
    - Suspensão
    - Treinamento
-   - Abono feriado
-   - Abono exame médico
+   - Liberado do feriado
+   - Abono
+   - Dia a haver
+   - Saída antecipada sem aviso (não conta como ausência no efetivo)
+   - Afastamento (INSS): tira a pessoa dos escalados a partir do início; deixe o último dia em branco enquanto ela estiver afastada
 5. **Ausências a definir** ficam pendentes em **Lançamentos** até você trocar o tipo. Qualquer lançamento pode ser editado ou excluído depois.
-6. **Relatório:** traz o mês do dia 1 ao último dia, com:
+6. **Relatório:** traz o mês do dia 1 ao último dia ou a **competência do RH (dia 26 a 25)**. Escolha no próprio relatório ou em **Ajustes**. Ele mostra:
    - escalados × presentes;
    - ocorrências por tipo;
-   - reincidência e emenda de folga;
+   - reincidência e emenda de folga (falta, ausência ou atestado colado na folga);
+   - atestado lançado em dia de folga ou férias não entra na contagem;
    - totais por colaborador.
 
    Exporte com **Exportar Excel** ou **Imprimir / PDF**.
