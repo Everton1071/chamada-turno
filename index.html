@@ -171,6 +171,28 @@ tr:nth-child(even) td{background:var(--sunk)}
 .chart h3{font-size:1.02rem;text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
 .chart svg{width:100%;height:auto;display:block}
 .chart svg text{fill:var(--muted);font-family:var(--f-body)}
+.hbars{display:grid;gap:7px}
+.hb{display:grid;grid-template-columns:minmax(0,10.5rem) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:.88rem}
+.hb-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb-t{height:14px;background:var(--sunk);border-radius:4px;overflow:hidden}
+.hb-t i{display:block;height:100%;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hb-v{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hb-v small{font-weight:400;color:var(--muted)}
+.hbars.stack .hb{grid-template-columns:minmax(0,1fr) auto;row-gap:3px}
+.hbars.stack .hb-l{grid-column:1/-1;white-space:normal;font-size:.82rem}
+.pc-list{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
+.pc{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:grid;gap:7px;background:var(--surface);align-content:start;break-inside:avoid}
+.pc-h{display:flex;gap:8px;align-items:baseline}
+.pc-pos{font-weight:700;color:var(--muted);min-width:2.1em;font-variant-numeric:tabular-nums}
+.pc-n{flex:1;font-weight:700;min-width:0}
+.pc-t{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pc-t small{font-weight:400;color:var(--muted)}
+.pc-bar{display:flex;height:12px;border-radius:4px;overflow:hidden;min-width:10px;background:var(--sunk)}
+.pc-bar i{display:block;height:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pc-chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:.8rem;border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+.chip i{width:9px;height:9px;border-radius:3px;display:inline-block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.flag{font-size:.72rem;font-weight:700;border-radius:999px;padding:2px 9px;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .wide{grid-column:1/-1}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;z-index:60;font-weight:700;font-size:.9rem;max-width:calc(100% - 32px);text-align:center}
 @media (min-width:760px){.toast{bottom:24px}}
@@ -580,6 +602,43 @@ function svgDonut(c){
   itens.forEach(({t,v},i) => { const y = 22 + i*20; s += `<rect x="190" y="${y-10}" width="12" height="12" rx="3" fill="${cor(t.id)}"/><text x="208" y="${y}" font-size="12" style="fill:var(--ink)">${t.nome}</text><text x="352" y="${y}" font-size="12" text-anchor="end" style="fill:var(--ink);font-weight:700">${v}</text>`; });
   return s + '</svg>';
 }
+/* barras horizontais (como na planilha): rótulo, barra proporcional e valor */
+function hBars(itens, vazio, stack){
+  if(!itens.length) return `<div class="hint">${vazio}</div>`;
+  const max = Math.max(...itens.map(x=>x.v)), tot = itens.reduce((s,x)=>s+x.v,0);
+  return `<div class="hbars${stack?' stack':''}">${itens.map(x=>`<div class="hb"><span class="hb-l" title="${esc(x.l)}">${esc(x.l)}</span><span class="hb-t"><i style="width:${Math.max(2,100*x.v/max)}%;background:${x.c}"></i></span><span class="hb-v">${x.v}${x.pct?` <small>${Math.round(100*x.v/tot)}%</small>`:''}</span></div>`).join('')}</div>`;
+}
+/* por colaborador em cartões: barra colorida por tipo, só os tipos que a pessoa teve e alertas */
+function cartoesColaborador(c){
+  if(!c.porPessoa.length) return '<div class="hint">Sem ocorrências no período.</div>';
+  const max = Math.max(...c.porPessoa.map(p=>p.total));
+  const reinc = new Set(c.reincidentes.map(([n])=>n)), emenda = {}, medida = {};
+  c.emendas.forEach(l => emenda[l.nome] = (emenda[l.nome]||0)+1);
+  c.medidas.forEach(l => (medida[l.nome] ||= []).push(l.medida));
+  let pos = 0, ant = null;
+  return `<div class="pc-list">${c.porPessoa.map((p,i) => {
+    if(p.total !== ant){ pos = i+1; ant = p.total; }
+    const tipos = TIPOS.filter(t=>p[t.id]).sort((a,b)=>p[b.id]-p[a.id]);
+    const flags = [reinc.has(p.nome) ? `<span class="flag" style="background:var(--c-falta)">Reincidente</span>` : '',
+      emenda[p.nome] ? `<span class="flag" style="background:var(--c-ausencia)">Emendou folga ${emenda[p.nome]}x</span>` : '',
+      medida[p.nome] ? `<span class="flag" style="background:var(--c-suspensao)">Medida RH: ${esc(medida[p.nome].join(', '))}</span>` : ''].join('');
+    return `<div class="pc"><div class="pc-h"><span class="pc-pos">${pos}º</span><span class="pc-n">${esc(p.nome)}</span><span class="pc-t">${p.total} <small>turno${p.total>1?'s':''}</small></span></div>
+      <div class="pc-bar" style="width:${Math.max(4,100*p.total/max)}%" aria-hidden="true">${tipos.map(t=>`<i style="flex:${p[t.id]};background:${cor(t.id)}"></i>`).join('')}</div>
+      <div class="pc-chips">${tipos.map(t=>`<span class="chip"><i style="background:${cor(t.id)}"></i>${t.nome} <b>${p[t.id]}</b></span>`).join('')}</div>
+      ${flags ? `<div class="pc-chips">${flags}</div>` : ''}</div>`;
+  }).join('')}</div>`;
+}
+function graficosOcorrencias(c){
+  const tipos = TIPOS.map(t=>({l:t.nome, v:c.porTipo[t.id].reg, c:cor(t.id), pct:true})).filter(x=>x.v).sort((a,b)=>b.v-a.v);
+  /* por colaborador: turnos de ocorrência no período, sem contar afastamento (que é contínuo) */
+  const pessoas = c.porPessoa.map(p=>({l:p.nome, v:p.total-(p.afastamento||0), c:'var(--accent)'})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v||a.l.localeCompare(b.l)).slice(0,10);
+  const faltas = c.porPessoa.filter(p=>p.falta).map(p=>({l:p.nome, v:p.falta, c:'var(--c-falta)'})).sort((a,b)=>b.v-a.v||a.l.localeCompare(b.l)).slice(0,10);
+  return `<div class="charts">
+    <div class="chart"><h3>Ocorrências por tipo</h3><p class="hint" style="margin-bottom:8px">Registros no período e % do total</p>${hBars(tipos,'Sem ocorrências no período.')}</div>
+    <div class="chart"><h3>Mais ocorrências no período (top 10)</h3><p class="hint" style="margin-bottom:8px">Turnos com ocorrência, sem afastamento</p>${hBars(pessoas,'Sem ocorrências no período.',true)}</div>
+    <div class="chart"><h3>Faltas injustificadas por colaborador</h3><p class="hint" style="margin-bottom:8px">Turnos de falta injustificada no período</p>${hBars(faltas,'Nenhuma falta injustificada no período.',true)}</div>
+  </div>`;
+}
 function svgSemana(c){
   const W=360,H=180,B=24,T=16, max=Math.max(1,...c.semana), bw=(W-20)/7, ord=[1,2,3,4,5,6,0];
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Faltas e ausências por dia da semana">`;
@@ -624,11 +683,13 @@ function rRel(){
       ${c.emendas.length ? `<div class="list">${c.emendas.map(l=>`<div class="item" style="cursor:default"><span class="main"><span class="t1">${esc(l.nome)}</span><br><span class="t2">${br(l.data)} · ${TIPO[l.tipo].nome}</span></span></div>`).join('')}</div>` : '<div class="notice ok">Nenhuma emenda de folga.</div>'}</div>
   </div>
   <div class="panel" style="display:grid;gap:10px"><h2>Por colaborador</h2>
-    ${c.porPessoa.length ? `<div class="tbl-wrap"><table><thead><tr><th>Colaborador</th>${TIPOS.map(t=>`<th class="n">${t.nome}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
-    ${c.porPessoa.map(p=>`<tr><td>${esc(p.nome)}</td>${TIPOS.map(t=>`<td class="n">${p[t.id]||''}</td>`).join('')}<td class="n"><b>${p.total}</b></td></tr>`).join('')}</tbody></table></div>
-    <p class="hint">Contagem em turnos (um atestado de 3 dias conta 3). Atestado lançado em dia de folga ou férias não entra.</p>` : '<div class="hint">Sem ocorrências no mês.</div>'}
+    <p class="hint">Do que teve mais ocorrências para o que teve menos. A barra mostra o total e as cores mostram os tipos. Contagem em turnos: um atestado de 3 dias conta 3. Atestado lançado em dia de folga ou férias não entra.</p>
+    ${cartoesColaborador(c)}
+    ${c.porPessoa.length ? `<details class="no-print"><summary class="eyebrow" style="cursor:pointer">Ver tabela completa</summary><div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>Colaborador</th>${TIPOS.filter(t=>c.porTipo[t.id].reg).map(t=>`<th class="n">${t.nome}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
+    ${c.porPessoa.map(p=>`<tr><td>${esc(p.nome)}</td>${TIPOS.filter(t=>c.porTipo[t.id].reg).map(t=>`<td class="n">${p[t.id]||''}</td>`).join('')}<td class="n"><b>${p.total}</b></td></tr>`).join('')}</tbody></table></div></details>` : ''}
   </div>
   <div class="panel" style="display:grid;gap:10px"><h2>Ocorrências do período</h2>
+    ${graficosOcorrencias(c)}
     ${c.doMes.length ? `<div class="tbl-wrap"><table><thead><tr><th>Data</th><th>Colaborador</th><th>Tipo</th><th>Período</th><th>Medida RH</th><th>Observação</th></tr></thead><tbody>
     ${c.doMes.slice().sort((a,b)=>a.data.localeCompare(b.data)||a.nome.localeCompare(b.nome)).map(l=>`<tr><td class="num">${br(l.data)}${l.ate&&l.ate>l.data?` a ${br(l.ate)}`:''}</td><td>${esc(l.nome)}</td><td><span class="pill" style="background:${cor(l.tipo)}">${TIPO[l.tipo].nome}</span></td><td>${l.parcial?`Parcial ${l.inicio||''}–${l.fim||''}`:'Turno inteiro'}</td><td>${esc(l.medida)}</td><td>${esc(l.obs)}</td></tr>`).join('')}
     </tbody></table></div>` : '<div class="hint">Sem ocorrências no mês.</div>'}
