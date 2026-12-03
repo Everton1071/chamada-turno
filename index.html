@@ -238,6 +238,25 @@ tr:nth-child(even) td{background:var(--sunk)}
 <div id="toast-root"></div>
 
 <script>
+/* versão do app: muda a cada atualização publicada */
+const APP_VERSION = '2026.12.03-3';
+/* procura versão nova ao abrir e sempre que o app volta para a tela (o app Android só retoma a página) */
+async function checarAtualizacao(manual){
+  try{
+    const r = await fetch('./index.html?v=' + Date.now(), {cache:'no-store'}); const t = await r.text();
+    const m = t.match(/const APP_VERSION = '([^']+)'/);
+    if(m && m[1] !== APP_VERSION){
+      const chave = 'atualizou-' + m[1];
+      if(sessionStorage.getItem(chave)){ if(manual) toast('A versão nova ainda está sendo publicada. Tente de novo em alguns minutos.'); return; }
+      sessionStorage.setItem(chave, '1');
+      if(navigator.serviceWorker){ const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(x => x.update().catch(()=>{}))); }
+      if(window.caches){ const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
+      location.reload(); return;
+    }
+    if(manual) toast('Você já está na versão mais nova.');
+  }catch(e){ if(manual) toast('Sem internet para procurar atualização.'); }
+}
+
 /* ============ tipos de lançamento ============ */
 const TIPOS = [
   {id:'ausencia', nome:'Ausência (a definir)', cor:'--c-ausencia', dica:'A definir depois'},
@@ -1032,7 +1051,9 @@ function rAjustes(){
     <p class="hint">Instale como aplicativo no celular Android. Baixe o arquivo e toque nele para instalar (o Android pode pedir para permitir instalar deste navegador).</p>
     <div><a class="btn primary" href="https://github.com/Everton1071/chamada-turno/releases/latest/download/ChamadaTurno.apk" target="_blank" rel="noopener" style="text-decoration:none">Baixar app Android (.apk)</a></div>
   </div>
-  <p class="hint">Se cada setor usar o próprio celular, basta enviar o link do app: os dados ficam em cada aparelho e um não vê o do outro.</p>`;
+  <p class="hint">Se cada setor usar o próprio celular, basta enviar o link do app: os dados ficam em cada aparelho e um não vê o do outro.</p>
+  <div class="panel row spread"><span class="hint">Versão do app: <b>${APP_VERSION}</b></span><button class="btn" id="a-upd">Procurar atualização</button></div>`;
+  $('#a-upd').onclick = () => checarAtualizacao(true);
   v.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => trocarSetor(b.dataset.ir));
   $('#a-add').onclick = () => { const n = $('#a-novo').value.trim(); if(!n){ toast('Digite o nome do setor.'); return; }
     if(Object.keys(store.setores).some(x=>norm(x)===norm(n))){ toast('Esse setor já existe.'); return; }
@@ -1069,6 +1090,8 @@ function carregarExemplo(){
 /* ============ início ============ */
 if(!location.hash) history.replaceState(null,'','#turno');
 render();
+if(location.protocol==='https:'){ setTimeout(() => checarAtualizacao(false), 1500);
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible') checarAtualizacao(false); }); }
 if('serviceWorker' in navigator && location.protocol==='https:' && /github\.io$/.test(location.hostname)){
   navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
