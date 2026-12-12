@@ -18,7 +18,7 @@
   --bg:#F1F4F9; --surface:#FFFFFF; --sunk:#E5EBF4; --ink:#0E1A2E; --muted:#56657E; --line:#D3DCE9;
   --brand:#0A1A33; --brand-ink:#EEF3FA; --accent:#1F5FAE; --accent-ink:#FFFFFF; --accent-soft:#DBE6F5;
   --c-ausencia:#B45309; --c-falta:#B42318; --c-atestado:#0E7C93; --c-banco:#8A6A00; --c-suspensao:#7A1F1F;
-  --c-treinamento:#6D3FC0; --c-feriado:#15803D; --c-exame:#5E8A12; --c-folga:#8893A5; --c-ferias:#C2850C; --c-haver:#0F766E; --c-saida:#9A3412; --c-afast:#475569;
+  --c-treinamento:#6D3FC0; --c-feriado:#15803D; --c-exame:#5E8A12; --c-folga:#8893A5; --c-ferias:#C2850C; --c-haver:#0F766E; --c-saida:#9A3412; --c-afast:#475569; --c-venda:#BE185D;
   --warn-bg:#FFF4D6; --crit-bg:#FDE7E4; --ok-bg:#E2F2E8;
   --f-display:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;
   --f-body:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -28,13 +28,13 @@
   --bg:#08111F; --surface:#0F1B2E; --sunk:#16243A; --ink:#E3EAF5; --muted:#92A2BB; --line:#22324B;
   --brand:#050D1C; --brand-ink:#E3EAF5; --accent:#5E9DEB; --accent-ink:#06101F; --accent-soft:#18304F;
   --c-ausencia:#F0A04B; --c-falta:#F2766B; --c-atestado:#4FC3D9; --c-banco:#E2C14B; --c-suspensao:#E58C8C;
-  --c-treinamento:#B39DEB; --c-feriado:#5BCB85; --c-exame:#A3CF5E; --c-folga:#6D7A8F; --c-ferias:#E8B54A; --c-haver:#5EC4B6; --c-saida:#F09A6B; --c-afast:#A3B1C6;
+  --c-treinamento:#B39DEB; --c-feriado:#5BCB85; --c-exame:#A3CF5E; --c-folga:#6D7A8F; --c-ferias:#E8B54A; --c-haver:#5EC4B6; --c-saida:#F09A6B; --c-afast:#A3B1C6; --c-venda:#F472B6;
   --warn-bg:#3A2E10; --crit-bg:#3B1B18; --ok-bg:#12301F; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#08111F; --surface:#0F1B2E; --sunk:#16243A; --ink:#E3EAF5; --muted:#92A2BB; --line:#22324B;
   --brand:#050D1C; --brand-ink:#E3EAF5; --accent:#5E9DEB; --accent-ink:#06101F; --accent-soft:#18304F;
   --c-ausencia:#F0A04B; --c-falta:#F2766B; --c-atestado:#4FC3D9; --c-banco:#E2C14B; --c-suspensao:#E58C8C;
-  --c-treinamento:#B39DEB; --c-feriado:#5BCB85; --c-exame:#A3CF5E; --c-folga:#6D7A8F; --c-ferias:#E8B54A; --c-haver:#5EC4B6; --c-saida:#F09A6B; --c-afast:#A3B1C6;
+  --c-treinamento:#B39DEB; --c-feriado:#5BCB85; --c-exame:#A3CF5E; --c-folga:#6D7A8F; --c-ferias:#E8B54A; --c-haver:#5EC4B6; --c-saida:#F09A6B; --c-afast:#A3B1C6; --c-venda:#F472B6;
   --warn-bg:#3A2E10; --crit-bg:#3B1B18; --ok-bg:#12301F; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -112,6 +112,7 @@ textarea{min-height:70px;resize:vertical}
 .person.has{background:var(--sunk)}
 .person.off{border-left-color:var(--c-folga);opacity:.62;cursor:default}
 .person.vac{border-left-color:var(--c-ferias)}
+.person.sold{border-left-color:var(--c-venda)}
 .section-label{display:flex;align-items:center;gap:8px;margin-top:4px}
 .section-label h3{font-size:1rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 
@@ -239,7 +240,7 @@ tr:nth-child(even) td{background:var(--sunk)}
 
 <script>
 /* versão do app: muda a cada atualização publicada */
-const APP_VERSION = '2026.12.03-3';
+const APP_VERSION = '2026.12.12-1';
 /* procura versão nova ao abrir e sempre que o app volta para a tela (o app Android só retoma a página) */
 async function checarAtualizacao(manual){
   try{
@@ -281,7 +282,7 @@ const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Ag
 /* ============ armazenamento ============ */
 const KEY = 'chamada-turno.v2';
 const SETORES = ['Acondicionamento','Sala de envase','Sala de controle','Adição','Recepção de leite','Serviços gerais','Prensa','Caldeira','Controle de produção'];
-const blank = (setor='') => ({config:{setor, quadroIdeal:'', limiteFaltas:3, turno:'23h00 às 07h20', periodo:'mes'}, meses:{}, pessoas:{}, ferias:[], lanc:[], exemplo:false});
+const blank = (setor='') => ({config:{setor, quadroIdeal:'', limiteFaltas:3, turno:'23h00 às 07h20', periodo:'mes'}, meses:{}, pessoas:{}, ferias:[], lanc:[], vendas:[], exemplo:false});
 const blankStore = () => ({atual:'Acondicionamento', setores:Object.fromEntries(SETORES.map(n=>[n, blank(n)]))});
 let store = loadStore();
 let db = store.setores[store.atual];
@@ -327,7 +328,10 @@ const norm = s => String(s||'').replace(/ /g,' ').replace(/\s+/g,' ').trim().to
 function pessoa(nome){ return db.pessoas[nome] || {admissao:'', desligamento:''}; }
 function ativo(nome, data){ const p = pessoa(nome); if(p.admissao && data < p.admissao) return false; if(p.desligamento && data >= p.desligamento) return false; return true; }
 function emFerias(nome, data){ return db.ferias.some(f => f.nome===nome && data>=f.inicio && data<=f.fim); }
-function folga(nome, data){ const m = db.meses[monthKey(data)]; return !!(m && m.folgas[nome] && m.folgas[nome].includes(dayOf(data))); }
+function folgaEscala(nome, data){ const m = db.meses[monthKey(data)]; return !!(m && m.folgas[nome] && m.folgas[nome].includes(dayOf(data))); }
+/* folga vendida: estava de folga na escala, vendeu e veio trabalhar */
+function vendeu(nome, data){ return (db.vendas||[]).some(v => v.nome===nome && v.data===data); }
+function folga(nome, data){ return folgaEscala(nome, data) && !vendeu(nome, data); }
 function nomesDoMes(k){ const m = db.meses[k]; return m ? m.nomes : []; }
 /* lançamentos que cobrem uma data (um atestado de vários dias cobre cada dia) */
 function cobre(l, data){ const t = TIPO[l.tipo] || {}; const fim = (t.aberto && !l.ate) ? '9999-12-31' : (t.multi && l.ate && l.ate > l.data) ? l.ate : l.data; return data >= l.data && data <= fim; }
@@ -342,14 +346,14 @@ function situacao(nome, data){
 }
 function diaInfo(data){
   const k = monthKey(data), nomes = nomesDoMes(k);
-  let esc = 0, fol = 0, fer = 0, aus = 0, afa = 0;
+  let esc = 0, fol = 0, fer = 0, aus = 0, afa = 0, ven = 0;
   for(const n of nomes){
     const s = situacao(n,data);
     if(s==='folga') fol++; else if(s==='ferias') fer++; else if(s==='afastado') afa++;
     /* saída antecipada não conta como ausência (igual à planilha) */
-    else if(s==='escalado'){ esc++; if(lancDoDia(n,data).some(l=>!l.parcial && !TIPO[l.tipo].naoAusencia)) aus++; }
+    else if(s==='escalado'){ esc++; if(vendeu(n,data) && folgaEscala(n,data)) ven++; if(lancDoDia(n,data).some(l=>!l.parcial && !TIPO[l.tipo].naoAusencia)) aus++; }
   }
-  return {esperado:esc, folgas:fol, ferias:fer, afastados:afa, ausentes:aus, real:Math.max(0,esc-aus), temEscala:!!db.meses[k]};
+  return {esperado:esc, folgas:fol, ferias:fer, afastados:afa, vendidas:ven, ausentes:aus, real:Math.max(0,esc-aus), temEscala:!!db.meses[k]};
 }
 
 /* ============ util de interface ============ */
@@ -417,14 +421,17 @@ function rTurno(){
   nomes.forEach(n => { const s = situacao(n,d); if(grupos[s]) grupos[s].push(n); });
   const card = (n, s) => {
     const ls = lancDoDia(n,d); const l = ls[0];
+    const sold = s==='escalado' && vendeu(n,d) && folgaEscala(n,d);
     const tag = l ? `<span class="tag" style="background:${cor(l.tipo)}">${TIPO[l.tipo].nome}${l.parcial?' (parcial)':''}</span>` :
+      sold ? `<span class="tag" style="background:var(--c-venda)">Vendeu a folga</span>` :
       s==='ferias' ? `<span class="tag" style="background:var(--c-ferias)">Férias</span>` : s==='folga' ? `<span class="tag" style="background:var(--c-folga)">Folga</span>` : '';
-    const cls = ['person', l?'has':'', s==='folga'?'off':'', s==='ferias'?'vac':''].join(' ');
+    const cls = ['person', l?'has':'', s==='folga'?'off':'', s==='ferias'?'vac':'', sold&&!l?'sold':''].join(' ');
     const bl = l ? `style="border-left-color:${cor(l.tipo)}"` : '';
     return `<button class="${cls}" data-nome="${esc(n)}" ${bl} ${s==='folga'&&!l?'data-folga="1"':''}><span class="nm">${esc(n)}</span>${tag}</button>`;
   };
-  html += `<div class="legend no-print">${TIPOS.map(t=>`<span><i style="background:${cor(t.id)}"></i>${t.nome}</span>`).join('')}</div>
+  html += `<div class="legend no-print">${TIPOS.map(t=>`<span><i style="background:${cor(t.id)}"></i>${t.nome}</span>`).join('')}<span><i style="background:var(--c-venda)"></i>Vendeu a folga</span></div>
   <div class="section-label"><h3>Escalados no turno</h3><span class="hint">Toque no nome para lançar uma ocorrência</span></div>
+  <div class="row no-print"><button class="btn" id="vender">+ Vendeu a folga e está trabalhando${info.vendidas?` (${info.vendidas})`:''}</button></div>
   <div class="roster">${grupos.escalado.map(n=>card(n,'escalado')).join('') || '<div class="hint">Ninguém escalado neste dia.</div>'}</div>`;
   if(grupos.ferias.length) html += `<div class="section-label"><h3>Em férias</h3></div><div class="roster">${grupos.ferias.map(n=>card(n,'ferias')).join('')}</div>`;
   if(grupos.afastado.length) html += `<div class="section-label"><h3>Em afastamento</h3><span class="hint">Toque no nome para informar o último dia quando voltar</span></div><div class="roster">${grupos.afastado.map(n=>card(n,'afastado')).join('')}</div>`;
@@ -442,10 +449,11 @@ function bindTurno(){
   v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => location.hash = b.dataset.go);
   v.querySelectorAll('.person').forEach(b => b.onclick = () => {
     const n = b.dataset.nome, ls = lancDoDia(n, state.dia);
-    if(b.dataset.folga && !ls.length){ abrirLanc({nome:n, data:state.dia}, 'Está de folga neste dia. Lance só se ele veio e houve ocorrência.'); return; }
+    if(b.dataset.folga && !ls.length){ abrirVenda(state.dia, n); return; }
     abrirLanc(ls[0] || {nome:n, data:state.dia});
   });
   $('#copiar-dia',v) && ($('#copiar-dia',v).onclick = () => copiar(resumoDia(state.dia)));
+  $('#vender',v) && ($('#vender',v).onclick = () => abrirVenda(state.dia));
 }
 const PLURAL = {ausencia:'ausências a definir', falta:'faltas injustificadas', atestado:'atestados', banco:'banco de horas', suspensao:'suspensões',
   treinamento:'em treinamento', abono_feriado:'liberados do feriado', abono_exame:'abonos', dia_haver:'dias a haver',
@@ -459,12 +467,44 @@ function resumoDia(d){
   nomes.forEach(n => lancDoDia(n,d).forEach(l => { (porTipo[l.tipo] ||= []).push(nomeProprio(n) + (l.parcial ? ` (parcial${l.inicio||l.fim?` ${l.inicio||''}–${l.fim||''}`:''})` : '')); }));
   const blocos = [`${store.atual} ${br(d).slice(0,5)}`, `${info.folgas} de folga`];
   if(info.ferias) blocos.push(`${info.ferias} de férias`);
+  const vend = nomes.filter(n => situacao(n,d)==='escalado' && vendeu(n,d) && folgaEscala(n,d));
+  if(vend.length) blocos.push(`${vend.length} ${vend.length>1?'venderam a folga':'vendeu a folga'}\n${vend.map(nomeProprio).join('\n')}`);
   const tipos = TIPOS.filter(t => porTipo[t.id]);
   if(tipos.length) tipos.forEach(t => { const q = porTipo[t.id].length;
     blocos.push(`${q} ${q>1 ? PLURAL[t.id] : (SINGULAR[t.id] || t.nome.toLowerCase())}\n${porTipo[t.id].join('\n')}`); });
   else blocos.push('Nenhuma ausência');
   blocos.push(`${info.real} colaboradores no setor`);
   return blocos.join('\n\n');
+}
+
+/* ============ folga vendida ============ */
+function abrirVenda(d, destaque){
+  const root = $('#sheet-root'), nomes = nomesDoMes(monthKey(d));
+  const draw = () => {
+    const deFolga = nomes.filter(n => ativo(n,d) && folgaEscala(n,d) && !emFerias(n,d) && !afastado(n,d));
+    const item = n => { const on = vendeu(n,d);
+      return `<div class="item" style="cursor:default"><span class="main t1">${esc(n)}</span>
+        <button type="button" class="btn ${on?'':'primary'}" data-v="${esc(n)}">${on?'Desfazer':'Vendeu e veio'}</button></div>`; };
+    root.innerHTML = `<div class="sheet-bg" id="sbg"><div class="sheet" role="dialog" aria-label="Folga vendida">
+      <div class="row spread"><div><div class="eyebrow">Turno de ${br(d)}</div><h2>Vendeu a folga</h2></div>
+      <button type="button" class="icon-btn" id="s-x" aria-label="Fechar">×</button></div>
+      <p class="hint">Quem estava de folga na escala, vendeu e veio trabalhar. O nome sai da folga e passa a contar como escalado e presente neste turno.</p>
+      ${deFolga.length ? `<div class="list">${deFolga.map(item).join('')}</div>` : '<div class="hint">Ninguém de folga neste dia.</div>'}
+      ${destaque && !vendeu(destaque,d) ? `<div class="row"><button type="button" class="btn ghost" id="s-oc">Lançar ocorrência para ${esc(nomeProprio(destaque))}</button></div>` : ''}
+      <div class="row" style="justify-content:flex-end"><button type="button" class="btn primary" id="s-ok">Pronto</button></div>
+    </div></div>`;
+    const fechar = () => { root.innerHTML = ''; render(); };
+    $('#s-x').onclick = fechar; $('#s-ok').onclick = fechar;
+    $('#sbg').onclick = e => { if(e.target.id==='sbg') fechar(); };
+    $('#s-oc') && ($('#s-oc').onclick = () => { root.innerHTML = ''; abrirLanc({nome:destaque, data:d}, 'Está de folga neste dia. Lance só se ele veio e houve ocorrência.'); });
+    root.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+      const n = b.dataset.v; db.vendas ||= [];
+      if(vendeu(n,d)) db.vendas = db.vendas.filter(v => !(v.nome===n && v.data===d));
+      else db.vendas.push({nome:n, data:d});
+      save(); toast(vendeu(n,d) ? `${nomeProprio(n)} entrou como escalado` : `${nomeProprio(n)} voltou para a folga`); draw();
+    });
+  };
+  draw();
 }
 
 /* ============ folha de lançamento ============ */
@@ -582,7 +622,8 @@ function calcMes(k){
   const admissoes = Object.entries(db.pessoas).filter(([,p])=>p.admissao && p.admissao>=ini && p.admissao<=fim).map(([n,p])=>({nome:n,data:p.admissao}));
   const deslig = Object.entries(db.pessoas).filter(([,p])=>p.desligamento && p.desligamento>=ini && p.desligamento<=fim).map(([n,p])=>({nome:n,data:p.desligamento}));
   const ferias = db.ferias.filter(f => f.inicio <= fim && f.fim >= ini);
-  return {k, nd, ini, fim, ref, dias, fech, nomes, doMes, porTipo, porPessoa:Object.values(porPessoa).sort((a,b)=>b.total-a.total||a.nome.localeCompare(b.nome)),
+  const vendas = (db.vendas||[]).filter(v => v.data>=ini && v.data<=fim && folgaEscala(v.nome,v.data)).sort((a,b)=>a.data.localeCompare(b.data)||a.nome.localeCompare(b.nome));
+  return {k, nd, ini, fim, ref, vendas, dias, fech, nomes, doMes, porTipo, porPessoa:Object.values(porPessoa).sort((a,b)=>b.total-a.total||a.nome.localeCompare(b.nome)),
     semana, reincidentes, emendas, medidas, admissoes, deslig, ferias, lim,
     esperadoMedio: media(fech.map(x=>x.esperado)), realMedio: media(fech.map(x=>x.real)),
     presenca: media(fech.map(x=>x.esperado? x.real/x.esperado : 1)), pend: doMes.filter(l=>l.tipo==='ausencia').length};
@@ -688,6 +729,7 @@ function rRel(){
     ${kp('Faltas injustificadas', c.porTipo.falta.reg, c.porTipo.falta.reg?'crit':'')}
     ${kp('Dias de atestado', c.porTipo.atestado.dias)}
     ${kp('Ausências a definir', c.pend, c.pend?'warn':'good')}
+    ${c.vendas.length ? kp('Folgas vendidas', c.vendas.length) : ''}
   </div>
   <div class="charts">
     <div class="chart wide"><h3>Escalados × presentes por dia</h3>${svgBarsDia(c)}
@@ -717,6 +759,9 @@ function rRel(){
     <div class="panel"><h2>Movimentação</h2>
       <div class="list" style="margin-top:8px">${[...c.admissoes.map(a=>`<div class="item" style="cursor:default"><span class="pill" style="background:var(--accent)">Admissão</span><span class="main t1">${esc(a.nome)}</span><span class="t2 num">${br(a.data)}</span></div>`),
       ...c.deslig.map(a=>`<div class="item" style="cursor:default"><span class="pill" style="background:var(--c-folga)">Desligamento</span><span class="main t1">${esc(a.nome)}</span><span class="t2 num">${br(a.data)}</span></div>`)].join('') || '<div class="hint">Sem admissões ou desligamentos no mês.</div>'}</div></div>
+    ${c.vendas.length ? (() => { const pp = {}; c.vendas.forEach(v => (pp[v.nome] ||= []).push(v.data));
+      return `<div class="panel"><h2 style="color:var(--c-venda)">Folgas vendidas</h2><p class="hint">Quem vendeu a folga e veio trabalhar, com os dias</p>
+      <div class="list" style="margin-top:8px">${Object.entries(pp).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0])).map(([n,ds])=>`<div class="item" style="cursor:default"><span class="main"><span class="t1">${esc(n)}</span><br><span class="t2 num">${ds.map(x=>br(x).slice(0,5)).join(', ')}</span></span><span class="pill" style="background:var(--c-venda)">${ds.length}</span></div>`).join('')}</div></div>`; })() : ''}
     <div class="panel"><h2>Férias no período</h2>
       <div class="list" style="margin-top:8px">${c.ferias.map(f=>`<div class="item" style="cursor:default"><span class="pill" style="background:var(--c-ferias)">Férias</span><span class="main t1">${esc(f.nome)}</span><span class="t2 num">${br(f.inicio)} a ${br(f.fim)}</span></div>`).join('') || '<div class="hint">Ninguém de férias no mês.</div>'}</div></div>
   </div>`;
@@ -732,18 +777,20 @@ function exportarExcel(c){
   const resumo = [['Usina de Laticínios Jussara — Turno da noite'],[`Relatório mensal — ${setor}`],[`${modoRH()?'Competência ':''}${monthName(c.k)} (${br(c.ini)} a ${br(c.fim)})`],[],
     ['Indicador','Valor'],['Quadro ideal', Number(db.config.quadroIdeal)||''],['Esperado (média)', c.esperadoMedio==null?'':+c.esperadoMedio.toFixed(1)],
     ['Presentes (média)', c.realMedio==null?'':+c.realMedio.toFixed(1)],['Presença média', c.presenca==null?'':+c.presenca.toFixed(3)],
-    ['Ocorrências (registros)', c.doMes.length],['Ausências a definir', c.pend],[],
+    ['Ocorrências (registros)', c.doMes.length],['Ausências a definir', c.pend],['Folgas vendidas', c.vendas.length],[],
     ['Tipo','Registros','Turnos no mês'], ...TIPOS.map(t=>[t.nome, c.porTipo[t.id].reg, c.porTipo[t.id].dias]),[],
     ['Reincidentes', `${c.lim}+ faltas em 30 dias`], ...c.reincidentes.map(([n,q])=>[n,q]),[],
     ['Emendas de folga','Data'], ...c.emendas.map(l=>[l.nome, parse(l.data)])];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(resumo, {cellDates:true}), 'Resumo');
-  const porDia = [['Data','Dia','Escalados','Presentes','Ausentes','Folga','Férias'], ...c.dias.map(d=>[parse(d.d), WD[parse(d.d).getDay()], d.esperado, d.fechado?d.real:'', d.fechado?d.ausentes:'', d.folgas, d.ferias])];
+  const porDia = [['Data','Dia','Escalados','Presentes','Ausentes','Folga','Férias','Folgas vendidas'], ...c.dias.map(d=>[parse(d.d), WD[parse(d.d).getDay()], d.esperado, d.fechado?d.real:'', d.fechado?d.ausentes:'', d.folgas, d.ferias, d.vendidas||''])];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(porDia, {cellDates:true}), 'Por dia');
   const pp = [['Colaborador', ...TIPOS.map(t=>t.nome), 'Total'], ...c.porPessoa.map(p=>[p.nome, ...TIPOS.map(t=>p[t.id]||0), p.total])];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(pp), 'Por colaborador');
   const lan = [['Data','Até','Colaborador','Tipo','Duração','Início','Fim','Medida RH','Observação'],
     ...c.doMes.slice().sort((a,b)=>a.data.localeCompare(b.data)).map(l=>[parse(l.data), l.ate?parse(l.ate):'', l.nome, TIPO[l.tipo].nome, l.parcial?'Parcial':'Turno inteiro', l.inicio, l.fim, l.medida, l.obs])];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(lan, {cellDates:true}), 'Lançamentos');
+  const ven = [['Data','Dia','Colaborador'], ...c.vendas.map(v=>[parse(v.data), WD[parse(v.data).getDay()], v.nome])];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ven, {cellDates:true}), 'Folgas vendidas');
   wb.SheetNames.forEach(n => { const ws = wb.Sheets[n]; ws['!cols'] = [{wch:34},{wch:14},{wch:14},{wch:14},{wch:14},{wch:12},{wch:12},{wch:18},{wch:40},{wch:12}]; });
   const nomeArq = `Relatorio_${setor.replace(/[^\wÀ-ú-]+/g,'_')}_${c.k}.xlsx`;
   if(window.Android && Android.salvar){ Android.salvar(nomeArq, XLSX.write(wb, {bookType:'xlsx', type:'base64', cellDates:true}), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); return; }
