@@ -34,7 +34,6 @@ A base de cada mês é o **arquivo de folgas da empresa** (.xlsx).
 2. **Carregue a escala do mês:** em **Equipe**, informe o mês e selecione o arquivo de folgas da empresa. Antes de salvar, o app mostra quem é novo e quem saiu, para você informar admissão ou desligamento.
 3. **Cadastre as férias:** também em **Equipe**, informe o colaborador, o início e o fim. Quem está de férias não aparece como escalado.
 4. **Faça a chamada do turno:** em **Turno** aparecem os escalados da noite. Toque no nome para lançar:
-   - Ausência (a definir depois)
    - Falta injustificada
    - Atestado
    - Banco de horas
@@ -46,7 +45,7 @@ A base de cada mês é o **arquivo de folgas da empresa** (.xlsx).
    - Saída antecipada sem aviso (não conta como ausência no efetivo)
    - Afastamento (INSS): tira a pessoa dos escalados a partir do início; deixe o último dia em branco enquanto ela estiver afastada
    - Vendeu a folga: aparece só para quem está de folga na escala; a pessoa sai da folga e conta como escalada e presente (não é ocorrência)
-5. **Ausências a definir** ficam pendentes em **Lançamentos** até você trocar o tipo. Qualquer lançamento pode ser editado ou excluído depois.
+5. Qualquer lançamento pode ser editado ou excluído depois em **Lançamentos**.
 6. **Relatório:** traz o mês do dia 1 ao último dia ou a **competência do RH (dia 26 a 25)**. Escolha no próprio relatório ou em **Ajustes**. Ele mostra:
    - escalados × presentes;
    - ocorrências por tipo;
