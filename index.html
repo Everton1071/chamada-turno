@@ -240,7 +240,7 @@ tr:nth-child(even) td{background:var(--sunk)}
 
 <script>
 /* versão do app: muda a cada atualização publicada */
-const APP_VERSION = '2026.12.12-2';
+const APP_VERSION = '2026.12.12-3';
 /* procura versão nova ao abrir e sempre que o app volta para a tela (o app Android só retoma a página) */
 async function checarAtualizacao(manual){
   try{
@@ -450,7 +450,6 @@ function bindTurno(){
   v.querySelectorAll('.person').forEach(b => b.onclick = () => {
     const n = b.dataset.nome, ls = lancDoDia(n, state.dia);
     if(b.dataset.folga && !ls.length){ abrirVenda(state.dia, n); return; }
-    if(!ls.length && vendeu(n, state.dia) && folgaEscala(n, state.dia)){ abrirVenda(state.dia, n); return; }
     abrirLanc(ls[0] || {nome:n, data:state.dia});
   });
   $('#copiar-dia',v) && ($('#copiar-dia',v).onclick = () => copiar(resumoDia(state.dia)));
@@ -485,19 +484,19 @@ function abrirVenda(d, destaque){
     const deFolga = nomes.filter(n => ativo(n,d) && folgaEscala(n,d) && !emFerias(n,d) && !afastado(n,d));
     const item = n => { const on = vendeu(n,d);
       return `<div class="item" style="cursor:default"><span class="main t1">${esc(n)}</span>
-        <button type="button" class="btn ${on?'':'primary'}" data-v="${esc(n)}">${on?'Não veio: deixar de folga':'Vendeu e veio'}</button></div>`; };
+        <button type="button" class="btn ${on?'':'primary'}" data-v="${esc(n)}">${on?'Desfazer':'Vendeu e veio'}</button></div>`; };
     root.innerHTML = `<div class="sheet-bg" id="sbg"><div class="sheet" role="dialog" aria-label="Folga vendida">
       <div class="row spread"><div><div class="eyebrow">Turno de ${br(d)}</div><h2>Vendeu a folga</h2></div>
       <button type="button" class="icon-btn" id="s-x" aria-label="Fechar">×</button></div>
-      <p class="hint">Quem estava de folga na escala, vendeu e veio trabalhar. O nome sai da folga e passa a contar como escalado e presente neste turno. Se vendeu mas não veio, toque em "Não veio: deixar de folga" e ele volta para a folga, sem contar como falta.</p>
+      <p class="hint">Quem estava de folga na escala, vendeu e veio trabalhar. O nome sai da folga e passa a contar como escalado e presente neste turno.</p>
       ${deFolga.length ? `<div class="list">${deFolga.map(item).join('')}</div>` : '<div class="hint">Ninguém de folga neste dia.</div>'}
-      ${destaque ? `<div class="row"><button type="button" class="btn ghost" id="s-oc">Lançar ocorrência para ${esc(nomeProprio(destaque))}${vendeu(destaque,d)?' (ex.: saída antecipada)':''}</button></div>` : ''}
+      ${destaque && !vendeu(destaque,d) ? `<div class="row"><button type="button" class="btn ghost" id="s-oc">Lançar ocorrência para ${esc(nomeProprio(destaque))}</button></div>` : ''}
       <div class="row" style="justify-content:flex-end"><button type="button" class="btn primary" id="s-ok">Pronto</button></div>
     </div></div>`;
     const fechar = () => { root.innerHTML = ''; render(); };
     $('#s-x').onclick = fechar; $('#s-ok').onclick = fechar;
     $('#sbg').onclick = e => { if(e.target.id==='sbg') fechar(); };
-    $('#s-oc') && ($('#s-oc').onclick = () => { root.innerHTML = ''; abrirLanc(lancDoDia(destaque,d)[0] || {nome:destaque, data:d}, vendeu(destaque,d) ? 'Vendeu a folga e veio trabalhar. Se ele não veio, feche e use "Não veio: deixar de folga".' : 'Está de folga neste dia. Lance só se ele veio e houve ocorrência.'); });
+    $('#s-oc') && ($('#s-oc').onclick = () => { root.innerHTML = ''; abrirLanc({nome:destaque, data:d}, 'Está de folga neste dia. Lance só se ele veio e houve ocorrência.'); });
     root.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
       const n = b.dataset.v; db.vendas ||= [];
       if(vendeu(n,d)) db.vendas = db.vendas.filter(v => !(v.nome===n && v.data===d));
