@@ -45,6 +45,7 @@ A base de cada mês é o **arquivo de folgas da empresa** (.xlsx).
    - Dia a haver
    - Saída antecipada sem aviso (não conta como ausência no efetivo)
    - Afastamento (INSS): tira a pessoa dos escalados a partir do início; deixe o último dia em branco enquanto ela estiver afastada
+   - Vendeu a folga: aparece só para quem está de folga na escala; a pessoa sai da folga e conta como escalada e presente (não é ocorrência)
 5. **Ausências a definir** ficam pendentes em **Lançamentos** até você trocar o tipo. Qualquer lançamento pode ser editado ou excluído depois.
 6. **Relatório:** traz o mês do dia 1 ao último dia ou a **competência do RH (dia 26 a 25)**. Escolha no próprio relatório ou em **Ajustes**. Ele mostra:
    - escalados × presentes;
