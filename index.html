@@ -214,6 +214,18 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .chip i{width:8px;height:8px;border-radius:999px;display:inline-block;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .flag{font-size:.75rem;font-weight:700;border-radius:999px;padding:3px 10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .wide{grid-column:1/-1}
+.rel-menu{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px}
+@media (max-width:520px){.rel-menu{grid-template-columns:1fr 1fr}}
+.rel-btn{position:relative;display:grid;gap:6px;align-content:start;text-align:left;border:0;background:var(--surface);border-radius:var(--r);padding:14px;box-shadow:var(--shadow);cursor:pointer;color:var(--ink);min-height:128px}
+.rel-btn:active{transform:scale(.98)}
+.rel-btn .tic{width:40px;height:40px;border-radius:12px}
+.rel-btn .tic .ic{width:22px;height:22px}
+.rb-t{font-family:var(--f-display);font-weight:800;font-size:1rem;line-height:1.2}
+.rb-d{font-size:.8rem;color:var(--muted);line-height:1.3}
+.rb-n{position:absolute;top:14px;right:14px;font-family:var(--f-display);font-weight:800;font-size:1.25rem}
+.sec-t{display:flex;align-items:center;gap:10px;font-size:1.5rem!important}
+.sec-t .tic{width:40px;height:40px;border-radius:12px}.sec-t .tic .ic{width:22px;height:22px;margin:0;color:inherit}
+.print-only{display:none}
 .ic{width:1.15em;height:1.15em;flex:none;display:inline-block;vertical-align:-.18em}
 .chart svg.ic{width:1.15em;height:1.15em;display:inline-block}
 h2 .ic,h3 .ic{margin-right:8px;color:var(--accent)}
@@ -242,6 +254,10 @@ details[open]>summary::before{transform:rotate(90deg)}
   body::before,.band,.no-print,.toast{display:none!important}
   .view:not(#v-relatorio){display:none!important}
   #v-relatorio{display:grid!important}
+  .screen-only{display:none!important}
+  .print-only{display:grid!important}
+  .print-sec{display:grid;gap:10px;break-inside:avoid-page;margin-top:10px}
+  .sec-t{font-size:1.2rem!important}
   .panel,.chart,.kpi{break-inside:avoid;border-color:#ccc}
   th{background:#EEF1F5!important;color:#333!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .panel,.chart,.kpi{box-shadow:none!important;border:1px solid #ddd!important}
@@ -314,7 +330,7 @@ const ICONS = {
 };
 const ic = (n, cls='') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
 /* versão do app: muda a cada atualização publicada */
-const APP_VERSION = '2026.12.12-7';
+const APP_VERSION = '2026.12.18-1';
 /* procura versão nova ao abrir e sempre que o app volta para a tela (o app Android só retoma a página) */
 async function checarAtualizacao(manual){
   try{
@@ -451,11 +467,11 @@ async function copiar(txt){ try{ await navigator.clipboard.writeText(txt); toast
 /* ============ navegação ============ */
 const VIEWS = ['turno','lancamentos','relatorio','equipe','ajustes'];
 let state = {dia: turnoAtual(), mesRel: compAtual(), filtro:{tipo:'', nome:'', pend:false}, mesLista: monthKey(turnoAtual())};
-function go(v){ if(!VIEWS.includes(v)) v='turno'; if(location.hash !== '#'+v) history.replaceState(null,'','#'+v); render(); }
+function go(v){ if(!VIEWS.includes(v)) v='turno'; if(location.hash.split('/')[0] !== '#'+v) history.replaceState(null,'','#'+v); render(); }
 window.addEventListener('hashchange', render);
 document.getElementById('setor-sel').addEventListener('change', e => trocarSetor(e.target.value));
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => { location.hash = b.dataset.view; }));
-function current(){ const h = location.hash.slice(1); return VIEWS.includes(h) ? h : 'turno'; }
+function current(){ const h = location.hash.slice(1).split('/')[0]; return VIEWS.includes(h) ? h : 'turno'; }
 function render(){
   const v = current();
   document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-current', b.dataset.view===v ? 'page' : 'false'));
@@ -752,21 +768,15 @@ function svgSemana(c){
     s += `<rect x="${x}" y="${H-B-h}" width="${w}" height="${h}" rx="3" fill="var(--c-falta)"/><text x="${x+w/2}" y="${H-B-h-4}" font-size="11" text-anchor="middle" style="fill:var(--ink);font-weight:700">${v}</text><text x="${x+w/2}" y="${H-8}" font-size="11" text-anchor="middle">${WD[d].slice(0,3)}</text>`; });
   return s + '</svg>';
 }
+/* Relatório: uma tela com botões; cada botão abre um relatório (#relatorio/nome). O PDF imprime todos. */
 function rRel(){
   const v = $('#v-relatorio'), k = state.mesRel, c = calcMes(k);
   const kp = (l,val,cls='',i='') => `<div class="kpi ${cls}"><div class="l">${i?ic(i):''}${l}</div><div class="v num">${val}</div></div>`;
   const pres = c.presenca;
-  v.innerHTML = `
-  <div class="row spread no-print">
-    <div class="row"><button class="icon-btn" id="r-prev" aria-label="Mês anterior">‹</button><button class="icon-btn" id="r-next" aria-label="Próximo mês">›</button></div>
-    <label class="f" style="min-width:210px">Período<select id="r-per"><option value="mes" ${modoRH()?'':'selected'}>Mês (dia 1 ao último dia)</option><option value="rh" ${modoRH()?'selected':''}>Competência RH (26 a 25)</option></select></label>
-    <div class="row"><button class="btn" id="r-xlsx">${ic('download')}Exportar Excel</button><button class="btn primary" id="r-pdf">${ic('printer')}Imprimir / PDF</button></div>
-  </div>
-  <div class="rep-head"><div><div class="eyebrow">Usina de Laticínios Jussara · Turno da noite · ${esc(store.atual)}</div><h2>${modoRH()?'Competência ':''}${monthName(k)}</h2></div>
-    <div class="hint">${br(c.ini)} a ${br(c.fim)}${modoRH()?' (competência do RH)':''} · turnos encerrados até ${br(ultimoEncerrado())}</div></div>
-  ${modoRH() && !db.meses[shiftMonth(k,-1)] ? `<div class="notice warn">Sem arquivo de folgas de ${monthName(shiftMonth(k,-1))}. Os dias 26 em diante desse mês ficam sem números de efetivo.</div>`:''}
-  ${!db.meses[k] ? `<div class="notice warn">Sem arquivo de folgas para ${monthName(k)}. Os números de efetivo aparecem depois que você carregar a escala em Equipe.</div>`:''}
-  <div class="kpis">
+  const pp = {}; c.vendas.forEach(x => (pp[x.nome] ||= []).push(x.data));
+  const SEC = [
+    {id:'resumo', t:'Resumo do período', i:'target', cor:'--accent', n:pct(pres), d:'Presença, ocorrências e faltas',
+      h:() => `  <div class="kpis">
     ${db.config.quadroIdeal?kp('Quadro ideal', db.config.quadroIdeal,'','target'):''}
     ${kp('Esperado (média)', fmt1(c.esperadoMedio),'','users')}
     ${kp('Presentes (média)', fmt1(c.realMedio),'','user-check')}
@@ -776,41 +786,79 @@ function rRel(){
     ${kp('Dias de atestado', c.porTipo.atestado.dias,'','med')}
     ${c.pend ? kp('Ausências a definir', c.pend, 'warn','help') : ''}
     ${c.vendas.length ? kp('Folgas vendidas', c.vendas.length,'','briefcase') : ''}
-  </div>
-  <div class="charts">
-    <div class="chart wide"><h3>${ic('chart')}Escalados × presentes por dia</h3>${svgBarsDia(c)}
-      <div class="legend"><span><i style="background:var(--accent-soft)"></i>Escalados</span><span><i style="background:var(--accent)"></i>Presentes</span><span><i style="background:var(--c-ausencia)"></i>Presentes abaixo do escalado</span></div></div>
-    <div class="chart"><h3>${ic('pie')}Ocorrências por tipo</h3>${svgDonut(c)}</div>
-    <div class="chart"><h3>${ic('calendar')}Faltas e ausências por dia da semana</h3>${svgSemana(c)}</div>
-  </div>
-  <div class="charts">
-    <div class="panel"><h2 style="color:var(--c-falta)">${ic('repeat')}Reincidência</h2><p class="hint">${c.lim} ou mais faltas injustificadas nos 30 dias até ${br(c.ref)}</p>
-      ${c.reincidentes.length ? `<div class="list">${c.reincidentes.map(([n,q])=>`<div class="item" style="cursor:default"><span class="main t1">${esc(n)}</span><span class="pill" style="--c:var(--c-falta)">${q} faltas</span></div>`).join('')}</div>` : '<div class="notice ok">Nenhum reincidente.</div>'}</div>
-    <div class="panel"><h2 style="color:var(--c-ausencia)">${ic('link')}Emenda de folga</h2><p class="hint">Falta, ausência ou atestado no dia antes ou depois de uma folga</p>
-      ${c.emendas.length ? `<div class="list">${c.emendas.map(l=>`<div class="item" style="cursor:default"><span class="main"><span class="t1">${esc(nomeProprio(l.nome))}</span><br><span class="t2">${br(l.data)} · ${TIPO[l.tipo].nome}</span></span></div>`).join('')}</div>` : '<div class="notice ok">Nenhuma emenda de folga.</div>'}</div>
-  </div>
-  <div class="panel" style="display:grid;gap:10px"><h2>${ic('users')}Por colaborador</h2>
-    <p class="hint">Do que teve mais ocorrências para o que teve menos. A barra mostra o total e as cores mostram os tipos. Contagem em turnos: um atestado de 3 dias conta 3. Atestado lançado em dia de folga ou férias não entra.</p>
-    ${cartoesColaborador(c)}
-    ${c.porPessoa.length ? `<details class="no-print"><summary class="eyebrow" style="cursor:pointer">Ver tabela completa</summary><div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>Colaborador</th>${TIPOS.filter(t=>c.porTipo[t.id].reg).map(t=>`<th class="n">${t.nome}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
-    ${c.porPessoa.map(p=>`<tr><td>${esc(p.nome)}</td>${TIPOS.filter(t=>c.porTipo[t.id].reg).map(t=>`<td class="n">${p[t.id]||''}</td>`).join('')}<td class="n"><b>${p.total}</b></td></tr>`).join('')}</tbody></table></div></details>` : ''}
-  </div>
-  <div class="panel" style="display:grid;gap:10px"><h2>${ic('list')}Ocorrências do período</h2>
+  </div>`},
+    {id:'efetivo', t:'Escalados × presentes', i:'chart', cor:'--accent', n:fmt1(c.realMedio), d:'Presentes por dia (média no alto)',
+      h:() => `<div class="charts">    <div class="chart wide">${svgBarsDia(c)}
+      <div class="legend"><span><i style="background:var(--accent-soft)"></i>Escalados</span><span><i style="background:var(--accent)"></i>Presentes</span><span><i style="background:var(--c-ausencia)"></i>Presentes abaixo do escalado</span></div></div></div>`},
+    {id:'ocorrencias', t:'Ocorrências', i:'list', cor:'--c-ausencia', n:c.doMes.length, d:'Gráficos por tipo e lista do período',
+      h:() => `  <div class="panel" style="display:grid;gap:10px">
     ${graficosOcorrencias(c)}
     ${c.doMes.length ? `<div class="tbl-wrap"><table><thead><tr><th>Data</th><th>Colaborador</th><th>Tipo</th><th>Período</th><th>Medida RH</th><th>Observação</th></tr></thead><tbody>
     ${c.doMes.slice().sort((a,b)=>a.data.localeCompare(b.data)||a.nome.localeCompare(b.nome)).map(l=>`<tr><td class="num">${br(l.data)}${l.ate&&l.ate>l.data?` a ${br(l.ate)}`:''}</td><td>${esc(l.nome)}</td><td><span class="pill" style="--c:${cor(l.tipo)}">${ic(TIPO[l.tipo].icone)}${TIPO[l.tipo].nome}</span></td><td>${l.parcial?`Parcial ${l.inicio||''}–${l.fim||''}`:'Turno inteiro'}</td><td>${esc(l.medida)}</td><td>${esc(l.obs)}</td></tr>`).join('')}
     </tbody></table></div>` : '<div class="hint">Sem ocorrências no mês.</div>'}
-  </div>
-  <div class="charts">
-    <div class="panel"><h2>${ic('swap')}Movimentação</h2>
+  </div>`},
+    {id:'colaborador', t:'Por colaborador', i:'users', cor:'--c-atestado', n:c.porPessoa.length, d:'Quem teve mais ocorrências',
+      h:() => `  <div class="panel" style="display:grid;gap:10px">
+    <p class="hint">Do que teve mais ocorrências para o que teve menos. A barra mostra o total e as cores mostram os tipos. Contagem em turnos: um atestado de 3 dias conta 3. Atestado lançado em dia de folga ou férias não entra.</p>
+    ${cartoesColaborador(c)}
+    ${c.porPessoa.length ? `<details class="no-print"><summary class="eyebrow" style="cursor:pointer">Ver tabela completa</summary><div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>Colaborador</th>${TIPOS.filter(t=>c.porTipo[t.id].reg).map(t=>`<th class="n">${t.nome}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>
+    ${c.porPessoa.map(p=>`<tr><td>${esc(p.nome)}</td>${TIPOS.filter(t=>c.porTipo[t.id].reg).map(t=>`<td class="n">${p[t.id]||''}</td>`).join('')}<td class="n"><b>${p.total}</b></td></tr>`).join('')}</tbody></table></div></details>` : ''}
+  </div>`},
+    {id:'semana', t:'Dia da semana', i:'calendar', cor:'--c-treinamento', n:'', d:'Faltas por dia da semana',
+      h:() => `<div class="charts"><div class="chart">${svgSemana(c)}</div></div>`},
+    {id:'reincidencia', t:'Reincidência', i:'repeat', cor:'--c-falta', n:c.reincidentes.length, d:`${c.lim}+ faltas em 30 dias`,
+      h:() => `    <div class="panel"><p class="hint">${c.lim} ou mais faltas injustificadas nos 30 dias até ${br(c.ref)}</p>
+      ${c.reincidentes.length ? `<div class="list">${c.reincidentes.map(([n,q])=>`<div class="item" style="cursor:default"><span class="main t1">${esc(n)}</span><span class="pill" style="--c:var(--c-falta)">${q} faltas</span></div>`).join('')}</div>` : '<div class="notice ok">Nenhum reincidente.</div>'}</div>`},
+    {id:'emendas', t:'Emenda de folga', i:'link', cor:'--c-ausencia', n:c.emendas.length, d:'Ausência colada na folga',
+      h:() => `    <div class="panel"><p class="hint">Falta, ausência ou atestado no dia antes ou depois de uma folga</p>
+      ${c.emendas.length ? `<div class="list">${c.emendas.map(l=>`<div class="item" style="cursor:default"><span class="main"><span class="t1">${esc(nomeProprio(l.nome))}</span><br><span class="t2">${br(l.data)} · ${TIPO[l.tipo].nome}</span></span></div>`).join('')}</div>` : '<div class="notice ok">Nenhuma emenda de folga.</div>'}</div>`},
+    {id:'vendas', t:'Folgas vendidas', i:'briefcase', cor:'--c-venda', n:c.vendas.length, d:'Quem vendeu a folga e veio',
+      h:() => `    <div class="panel"><p class="hint">Quem vendeu a folga e veio trabalhar, com os dias</p>
+      ${c.vendas.length ? '' : '<div class="hint">Ninguém vendeu a folga no período.</div>'}<div class="list" style="margin-top:8px">${Object.entries(pp).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0])).map(([n,ds])=>`<div class="item" style="cursor:default"><span class="main"><span class="t1">${esc(n)}</span><br><span class="t2 num">${ds.map(x=>br(x).slice(0,5)).join(', ')}</span></span><span class="pill" style="--c:var(--c-venda)">${ds.length}</span></div>`).join('')}</div></div>`},
+    {id:'movimentacao', t:'Movimentação', i:'swap', cor:'--c-folga', n:c.admissoes.length + c.deslig.length, d:'Admissões e desligamentos',
+      h:() => `    <div class="panel">
       <div class="list" style="margin-top:8px">${[...c.admissoes.map(a=>`<div class="item" style="cursor:default"><span class="pill" style="--c:var(--accent)">Admissão</span><span class="main t1">${esc(a.nome)}</span><span class="t2 num">${br(a.data)}</span></div>`),
-      ...c.deslig.map(a=>`<div class="item" style="cursor:default"><span class="pill" style="--c:var(--c-folga)">Desligamento</span><span class="main t1">${esc(a.nome)}</span><span class="t2 num">${br(a.data)}</span></div>`)].join('') || '<div class="hint">Sem admissões ou desligamentos no mês.</div>'}</div></div>
-    ${c.vendas.length ? (() => { const pp = {}; c.vendas.forEach(v => (pp[v.nome] ||= []).push(v.data));
-      return `<div class="panel"><h2 style="color:var(--c-venda)">${ic('briefcase')}Folgas vendidas</h2><p class="hint">Quem vendeu a folga e veio trabalhar, com os dias</p>
-      <div class="list" style="margin-top:8px">${Object.entries(pp).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0])).map(([n,ds])=>`<div class="item" style="cursor:default"><span class="main"><span class="t1">${esc(n)}</span><br><span class="t2 num">${ds.map(x=>br(x).slice(0,5)).join(', ')}</span></span><span class="pill" style="--c:var(--c-venda)">${ds.length}</span></div>`).join('')}</div></div>`; })() : ''}
-    <div class="panel"><h2>${ic('sun')}Férias no período</h2>
-      <div class="list" style="margin-top:8px">${c.ferias.map(f=>`<div class="item" style="cursor:default"><span class="pill" style="--c:var(--c-ferias)">Férias</span><span class="main t1">${esc(f.nome)}</span><span class="t2 num">${br(f.inicio)} a ${br(f.fim)}</span></div>`).join('') || '<div class="hint">Ninguém de férias no mês.</div>'}</div></div>
+      ...c.deslig.map(a=>`<div class="item" style="cursor:default"><span class="pill" style="--c:var(--c-folga)">Desligamento</span><span class="main t1">${esc(a.nome)}</span><span class="t2 num">${br(a.data)}</span></div>`)].join('') || '<div class="hint">Sem admissões ou desligamentos no mês.</div>'}</div></div>`},
+    {id:'ferias', t:'Férias', i:'sun', cor:'--c-ferias', n:c.ferias.length, d:'Quem tirou férias no período',
+      h:() => `    <div class="panel">
+      <div class="list" style="margin-top:8px">${c.ferias.map(f=>`<div class="item" style="cursor:default"><span class="pill" style="--c:var(--c-ferias)">Férias</span><span class="main t1">${esc(f.nome)}</span><span class="t2 num">${br(f.inicio)} a ${br(f.fim)}</span></div>`).join('') || '<div class="hint">Ninguém de férias no mês.</div>'}</div></div>`},
+  ];
+  const sec = SEC.find(x => x.id === (location.hash.split('/')[1]||''));
+  const titulo = x => `<h2 class="sec-t"><span class="tic" style="--c:var(${x.cor})">${ic(x.i)}</span>${x.t}</h2>`;
+  const tela = sec ? `
+  <div class="no-print screen-only" style="display:grid;gap:14px">
+    <div class="row"><button class="btn ghost" id="r-voltar" style="padding-left:0">‹ Relatórios</button></div>
+    <div class="rep-head"><div><div class="eyebrow">${esc(store.atual)} · ${modoRH()?'Competência ':''}${monthName(k)}</div>${titulo(sec)}</div>
+      <div class="hint">${br(c.ini)} a ${br(c.fim)}</div></div>
+    ${sec.h()}
+  </div>` : `
+  <div class="screen-only no-print" style="display:grid;gap:14px">
+  <div class="row spread no-print">
+    <div class="row"><button class="icon-btn" id="r-prev" aria-label="Mês anterior">‹</button><button class="icon-btn" id="r-next" aria-label="Próximo mês">›</button></div>
+    <label class="f" style="min-width:210px">Período<select id="r-per"><option value="mes" ${modoRH()?'':'selected'}>Mês (dia 1 ao último dia)</option><option value="rh" ${modoRH()?'selected':''}>Competência RH (26 a 25)</option></select></label>
+    <div class="row"><button class="btn" id="r-xlsx">${ic('download')}Exportar Excel</button><button class="btn primary" id="r-pdf">${ic('printer')}Imprimir / PDF</button></div>
+  </div>
+  <div class="rep-head"><div><div class="eyebrow">Usina de Laticínios Jussara · Turno da noite · ${esc(store.atual)}</div><h2>${modoRH()?'Competência ':''}${monthName(k)}</h2></div>
+    <div class="hint">${br(c.ini)} a ${br(c.fim)}${modoRH()?' (competência do RH)':''} · turnos encerrados até ${br(ultimoEncerrado())}</div></div>
+  ${modoRH() && !db.meses[shiftMonth(k,-1)] ? `<div class="notice warn">Sem arquivo de folgas de ${monthName(shiftMonth(k,-1))}. Os dias 26 em diante desse mês ficam sem números de efetivo.</div>`:''}
+  ${!db.meses[k] ? `<div class="notice warn">Sem arquivo de folgas para ${monthName(k)}. Os números de efetivo aparecem depois que você carregar a escala em Equipe.</div>`:''}
+  <div class="rel-menu">${SEC.map(x => `<button class="rel-btn" data-sec="${x.id}">
+      <span class="tic" style="--c:var(${x.cor})">${ic(x.i)}</span>
+      <span class="rb-t">${x.t}</span><span class="rb-d">${x.d}</span>
+      ${x.n!=='' && x.n!=null ? `<span class="rb-n num">${x.n}</span>` : ''}</button>`).join('')}</div>
   </div>`;
+  /* versão para imprimir / PDF: todos os relatórios em sequência */
+  const imprimir = `<div class="print-only" style="gap:14px">
+  <div class="rep-head"><div><div class="eyebrow">Usina de Laticínios Jussara · Turno da noite · ${esc(store.atual)}</div><h2>${modoRH()?'Competência ':''}${monthName(k)}</h2></div>
+    <div class="hint">${br(c.ini)} a ${br(c.fim)}${modoRH()?' (competência do RH)':''} · turnos encerrados até ${br(ultimoEncerrado())}</div></div>
+  ${modoRH() && !db.meses[shiftMonth(k,-1)] ? `<div class="notice warn">Sem arquivo de folgas de ${monthName(shiftMonth(k,-1))}. Os dias 26 em diante desse mês ficam sem números de efetivo.</div>`:''}
+  ${!db.meses[k] ? `<div class="notice warn">Sem arquivo de folgas para ${monthName(k)}. Os números de efetivo aparecem depois que você carregar a escala em Equipe.</div>`:''}
+  ${SEC.map(x => `<section class="print-sec">${titulo(x)}${x.h()}</section>`).join('')}</div>`;
+  v.innerHTML = tela + imprimir;
+  v.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { location.hash = 'relatorio/' + b.dataset.sec; window.scrollTo(0,0); });
+  const veioDoMenu = state.relVeioDoMenu; state.relVeioDoMenu = !sec;
+  $('#r-voltar') && ($('#r-voltar').onclick = () => { if(veioDoMenu) history.back(); else location.hash = 'relatorio'; });
+  if(sec) return;
   $('#r-per').onchange = e => { db.config.periodo = e.target.value; save(); state.mesRel = compAtual(); render(); };
   $('#r-prev').onclick = () => { state.mesRel = shiftMonth(state.mesRel,-1); render(); };
   $('#r-next').onclick = () => { state.mesRel = shiftMonth(state.mesRel,1); render(); };
