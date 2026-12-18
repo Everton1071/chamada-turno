@@ -226,6 +226,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .sec-t{display:flex;align-items:center;gap:10px;font-size:1.5rem!important}
 .sec-t .tic{width:40px;height:40px;border-radius:12px}.sec-t .tic .ic{width:22px;height:22px;margin:0;color:inherit}
 .print-only{display:none}
+.chk{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:.92rem;cursor:pointer;color:var(--muted)}
+.chk input{width:20px;height:20px;accent-color:var(--accent)}
+.panel>*,.view>*,details{min-width:0}
+.tbl-wrap{max-width:100%}
 .ic{width:1.15em;height:1.15em;flex:none;display:inline-block;vertical-align:-.18em}
 .chart svg.ic{width:1.15em;height:1.15em;display:inline-block}
 h2 .ic,h3 .ic{margin-right:8px;color:var(--accent)}
@@ -330,7 +334,7 @@ const ICONS = {
 };
 const ic = (n, cls='') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
 /* versão do app: muda a cada atualização publicada */
-const APP_VERSION = '2026.12.18-1';
+const APP_VERSION = '2026.12.18-2';
 /* procura versão nova ao abrir e sempre que o app volta para a tela (o app Android só retoma a página) */
 async function checarAtualizacao(manual){
   try{
@@ -429,7 +433,13 @@ function folgaEscala(nome, data){ const m = db.meses[monthKey(data)]; return !!(
 /* folga vendida: estava de folga na escala, vendeu e veio trabalhar */
 function vendeu(nome, data){ return db.lanc.some(l => l.tipo==='venda_folga' && l.nome===nome && l.data===data); }
 function folga(nome, data){ return folgaEscala(nome, data) && !vendeu(nome, data); }
-function nomesDoMes(k){ const m = db.meses[k]; return m ? m.nomes : []; }
+/* desligado: já passou da data de desligamento. Fica fora de tudo, a não ser que "Incluir desligados" esteja ligado */
+function desligado(nome){ const d = pessoa(nome).desligamento; return !!d && d <= turnoAtual(); }
+function escondido(nome){ return !db.config.incluirDesligados && desligado(nome); }
+function nomesDoMes(k){ const m = db.meses[k]; return m ? m.nomes.filter(n => !escondido(n)) : []; }
+function qtdDesligados(){ return Object.keys(db.pessoas).filter(desligado).length; }
+const togDesligados = () => qtdDesligados() ? `<label class="chk no-print"><input type="checkbox" class="tog-des" ${db.config.incluirDesligados?'checked':''}> Incluir desligados (${qtdDesligados()})</label>` : '';
+function ligarTogDesligados(v){ v.querySelectorAll('.tog-des').forEach(i => i.onchange = () => { db.config.incluirDesligados = i.checked; save(); render(); }); }
 /* lançamentos que cobrem uma data (um atestado de vários dias cobre cada dia) */
 function cobre(l, data){ const t = TIPO[l.tipo] || {}; const fim = (t.aberto && !l.ate) ? '9999-12-31' : (t.multi && l.ate && l.ate > l.data) ? l.ate : l.data; return data >= l.data && data <= fim; }
 function afastado(nome, data){ return db.lanc.some(l => l.nome===nome && l.tipo==='afastamento' && cobre(l,data)); }
@@ -478,7 +488,7 @@ function render(){
   VIEWS.forEach(x => $('#v-'+x).hidden = x!==v);
   const sel = $('#setor-sel'); sel.innerHTML = Object.keys(store.setores).map(n=>`<option ${n===store.atual?'selected':''}>${esc(n)}</option>`).join('');
   $('#band-sub').textContent = 'Laticínios Jussara · Turno da noite · ' + (db.config.turno||'23h00 às 07h20');
-  const pend = db.lanc.filter(l=>l.tipo==='ausencia').length;
+  const pend = db.lanc.filter(l=>l.tipo==='ausencia' && !escondido(l.nome)).length;
   $('#badge-pend').hidden = !pend; $('#badge-pend').textContent = pend;
   avisoBackup();
   ({turno:rTurno, lancamentos:rLanc, relatorio:rRel, equipe:rEquipe, ajustes:rAjustes})[v]();
@@ -618,9 +628,9 @@ function abrirTexto(titulo, txt){
 /* ============ LANÇAMENTOS ============ */
 function rLanc(){
   const v = $('#v-lancamentos'), k = state.mesLista, fl = state.filtro;
-  const pend = db.lanc.filter(l=>l.tipo==='ausencia').sort((a,b)=>a.data.localeCompare(b.data));
-  const afast = db.lanc.filter(l=>l.tipo==='afastamento' && !l.ate).sort((a,b)=>a.data.localeCompare(b.data));
-  let ls = db.lanc.filter(l => monthKey(l.data)===k || (l.ate && monthKey(l.ate)===k));
+  const pend = db.lanc.filter(l=>l.tipo==='ausencia' && !escondido(l.nome)).sort((a,b)=>a.data.localeCompare(b.data));
+  const afast = db.lanc.filter(l=>l.tipo==='afastamento' && !l.ate && !escondido(l.nome)).sort((a,b)=>a.data.localeCompare(b.data));
+  let ls = db.lanc.filter(l => (monthKey(l.data)===k || (l.ate && monthKey(l.ate)===k)) && !escondido(l.nome));
   if(fl.tipo) ls = ls.filter(l=>l.tipo===fl.tipo);
   if(fl.nome) ls = ls.filter(l=>norm(l.nome).includes(norm(fl.nome)));
   ls.sort((a,b)=> b.data.localeCompare(a.data) || a.nome.localeCompare(b.nome));
@@ -638,9 +648,11 @@ function rLanc(){
       <div class="row"><button class="icon-btn" id="m-prev" aria-label="Mês anterior">‹</button><button class="icon-btn" id="m-next" aria-label="Próximo mês">›</button></div></div>
     <div class="grid2"><label class="f">Colaborador<input type="search" id="fl-nome" value="${esc(fl.nome)}" placeholder="Buscar nome"></label>
       <label class="f">Tipo<select id="fl-tipo"><option value="">Todos</option>${TIPOS.filter(t=>!t.oculto || db.lanc.some(l=>l.tipo===t.id)).map(t=>`<option value="${t.id}" ${fl.tipo===t.id?'selected':''}>${t.nome}</option>`).join('')}</select></label></div>
+    ${togDesligados()}
     <div class="list">${ls.map(item).join('') || '<div class="hint">Nenhum lançamento neste mês com esses filtros.</div>'}</div>
   </div>`;
   v.querySelectorAll('[data-id]').forEach(b => b.onclick = () => abrirLanc(db.lanc.find(l=>l.id===b.dataset.id)));
+  ligarTogDesligados(v);
   $('#m-prev').onclick = () => { state.mesLista = shiftMonth(state.mesLista,-1); render(); };
   $('#m-next').onclick = () => { state.mesLista = shiftMonth(state.mesLista,1); render(); };
   $('#fl-tipo').onchange = e => { fl.tipo = e.target.value; render(); };
@@ -663,7 +675,7 @@ function calcMes(k){
   /* atestado lançado em dia de folga ou férias é ignorado (igual à planilha) */
   const ignorado = l => l.tipo==='atestado' && (folga(l.nome,l.data) || emFerias(l.nome,l.data));
   const fimL = l => (TIPO[l.tipo].aberto && !l.ate) ? '9999-12-31' : (l.ate&&l.ate>l.data?l.ate:l.data);
-  const doMes = db.lanc.filter(l => l.data <= fim && fimL(l) >= ini && !ignorado(l) && !TIPO[l.tipo].trabalho);
+  const doMes = db.lanc.filter(l => l.data <= fim && fimL(l) >= ini && !ignorado(l) && !TIPO[l.tipo].trabalho && !escondido(l.nome));
   /* dias de cada tipo dentro do mês */
   const diasNoMes = l => { if(l.parcial) return 0; const a = l.data < ini ? ini : l.data; const f0 = fimL(l); const b = f0 > fim ? fim : f0; return Math.round((parse(b)-parse(a))/864e5)+1; };
   const porTipo = Object.fromEntries(TIPOS.map(t=>[t.id,{reg:0,dias:0}]));
@@ -681,10 +693,10 @@ function calcMes(k){
   /* emenda de folga: falta, ausência ou atestado no dia antes ou depois de uma folga */
   const emendas = doMes.filter(l=>['falta','ausencia','atestado'].includes(l.tipo) && (folga(l.nome, addDays(l.data,-1)) || folga(l.nome, addDays(l.data,1))));
   const medidas = doMes.filter(l=>l.medida);
-  const admissoes = Object.entries(db.pessoas).filter(([,p])=>p.admissao && p.admissao>=ini && p.admissao<=fim).map(([n,p])=>({nome:n,data:p.admissao}));
-  const deslig = Object.entries(db.pessoas).filter(([,p])=>p.desligamento && p.desligamento>=ini && p.desligamento<=fim).map(([n,p])=>({nome:n,data:p.desligamento}));
-  const ferias = db.ferias.filter(f => f.inicio <= fim && f.fim >= ini);
-  const vendas = db.lanc.filter(l => l.tipo==='venda_folga' && l.data>=ini && l.data<=fim && folgaEscala(l.nome,l.data)).sort((a,b)=>a.data.localeCompare(b.data)||a.nome.localeCompare(b.nome));
+  const admissoes = Object.entries(db.pessoas).filter(([n,p])=>p.admissao && p.admissao>=ini && p.admissao<=fim && !escondido(n)).map(([n,p])=>({nome:n,data:p.admissao}));
+  const deslig = Object.entries(db.pessoas).filter(([n,p])=>p.desligamento && p.desligamento>=ini && p.desligamento<=fim && !escondido(n)).map(([n,p])=>({nome:n,data:p.desligamento}));
+  const ferias = db.ferias.filter(f => f.inicio <= fim && f.fim >= ini).filter(f => !escondido(f.nome));
+  const vendas = db.lanc.filter(l => l.tipo==='venda_folga' && l.data>=ini && l.data<=fim && folgaEscala(l.nome,l.data) && !escondido(l.nome)).sort((a,b)=>a.data.localeCompare(b.data)||a.nome.localeCompare(b.nome));
   return {k, nd, ini, fim, ref, vendas, dias, fech, nomes, doMes, porTipo, porPessoa:Object.values(porPessoa).sort((a,b)=>b.total-a.total||a.nome.localeCompare(b.nome)),
     semana, reincidentes, emendas, medidas, admissoes, deslig, ferias, lim,
     esperadoMedio: media(fech.map(x=>x.esperado)), realMedio: media(fech.map(x=>x.real)),
@@ -842,6 +854,7 @@ function rRel(){
     <div class="hint">${br(c.ini)} a ${br(c.fim)}${modoRH()?' (competência do RH)':''} · turnos encerrados até ${br(ultimoEncerrado())}</div></div>
   ${modoRH() && !db.meses[shiftMonth(k,-1)] ? `<div class="notice warn">Sem arquivo de folgas de ${monthName(shiftMonth(k,-1))}. Os dias 26 em diante desse mês ficam sem números de efetivo.</div>`:''}
   ${!db.meses[k] ? `<div class="notice warn">Sem arquivo de folgas para ${monthName(k)}. Os números de efetivo aparecem depois que você carregar a escala em Equipe.</div>`:''}
+  ${togDesligados()}
   <div class="rel-menu">${SEC.map(x => `<button class="rel-btn" data-sec="${x.id}">
       <span class="tic" style="--c:var(${x.cor})">${ic(x.i)}</span>
       <span class="rb-t">${x.t}</span><span class="rb-d">${x.d}</span>
@@ -854,7 +867,7 @@ function rRel(){
   ${modoRH() && !db.meses[shiftMonth(k,-1)] ? `<div class="notice warn">Sem arquivo de folgas de ${monthName(shiftMonth(k,-1))}. Os dias 26 em diante desse mês ficam sem números de efetivo.</div>`:''}
   ${!db.meses[k] ? `<div class="notice warn">Sem arquivo de folgas para ${monthName(k)}. Os números de efetivo aparecem depois que você carregar a escala em Equipe.</div>`:''}
   ${SEC.map(x => `<section class="print-sec">${titulo(x)}${x.h()}</section>`).join('')}</div>`;
-  v.innerHTML = tela + imprimir;
+  v.innerHTML = tela + imprimir; ligarTogDesligados(v);
   v.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { location.hash = 'relatorio/' + b.dataset.sec; window.scrollTo(0,0); });
   const veioDoMenu = state.relVeioDoMenu; state.relVeioDoMenu = !sec;
   $('#r-voltar') && ($('#r-voltar').onclick = () => { if(veioDoMenu) history.back(); else location.hash = 'relatorio'; });
@@ -894,7 +907,7 @@ function exportarExcel(c){
 /* ============ EQUIPE: escala, férias, admissão/desligamento ============ */
 function rEquipe(){
   const v = $('#v-equipe'), meses = Object.keys(db.meses).sort().reverse();
-  const todos = Object.keys(db.pessoas).sort();
+  const todosP = Object.keys(db.pessoas).sort(), todos = todosP.filter(n => !desligado(n)), desl = todosP.filter(desligado);
   v.innerHTML = `
   <div class="panel" style="display:grid;gap:12px">
     <h2>Arquivo de folgas do mês</h2>
@@ -927,10 +940,14 @@ function rEquipe(){
   </div>
   <div class="panel" style="display:grid;gap:12px">
     <h2>Colaboradores</h2>
-    <p class="hint">Admissão: primeiro dia no efetivo. Desligamento: primeiro dia fora. Os turnos anteriores ao desligamento continuam no relatório.</p>
+    <p class="hint">Admissão: primeiro dia no efetivo. Desligamento: primeiro dia fora. Depois dessa data a pessoa sai de todos os dados (turno, lançamentos e relatório).</p>
     ${todos.length ? `<div class="tbl-wrap"><table><thead><tr><th>Colaborador</th><th>Admissão</th><th>Desligamento</th><th>Folgas</th></tr></thead><tbody>
       ${todos.map(n=>`<tr><td>${esc(n)}</td><td><input type="date" data-adm="${esc(n)}" value="${db.pessoas[n].admissao||''}" aria-label="Admissão de ${esc(n)}"></td><td><input type="date" data-des="${esc(n)}" value="${db.pessoas[n].desligamento||''}" aria-label="Desligamento de ${esc(n)}"></td><td><button class="btn ghost" data-fol="${esc(n)}">Editar</button></td></tr>`).join('')}
     </tbody></table></div>` : '<div class="hint">A equipe aparece aqui depois que você carregar o primeiro arquivo de folgas.</div>'}
+    ${desl.length ? `<details style="background:var(--sunk);border-radius:var(--r-sm);padding:12px 14px"><summary class="eyebrow" style="cursor:pointer">Desligados (${desl.length}) · fora de todos os dados</summary>
+      <p class="hint" style="margin:8px 0">Para trazer alguém de volta, apague a data de desligamento. Para só ver os dados antigos deles, ligue "Incluir desligados" no Relatório ou nos Lançamentos.</p>
+      <div class="tbl-wrap"><table><thead><tr><th>Colaborador</th><th>Admissão</th><th>Desligamento</th><th>Folgas</th></tr></thead><tbody>
+      ${desl.map(n=>`<tr><td>${esc(n)}</td><td><input type="date" data-adm="${esc(n)}" value="${db.pessoas[n].admissao||''}" aria-label="Admissão de ${esc(n)}"></td><td><input type="date" data-des="${esc(n)}" value="${db.pessoas[n].desligamento||''}" aria-label="Desligamento de ${esc(n)}"></td><td><button class="btn ghost" data-fol="${esc(n)}">Editar</button></td></tr>`).join('')}</tbody></table></div></details>` : ''}
   </div>`;
   $('#e-mes').onchange = e => state.mesImport = e.target.value;
   $('#n-add').onclick = () => { const nome = norm($('#n-nome').value), adm = $('#n-adm').value;
@@ -949,7 +966,7 @@ function rEquipe(){
     db.ferias.push({id:uid(), nome:n, inicio:i, fim:f}); save(); toast('Férias adicionadas'); render(); };
   v.querySelectorAll('[data-delfer]').forEach(b => b.onclick = () => { db.ferias = db.ferias.filter(f=>f.id!==b.dataset.delfer); save(); toast('Férias removidas'); render(); });
   v.querySelectorAll('[data-adm]').forEach(i => i.onchange = () => { db.pessoas[i.dataset.adm].admissao = i.value; save(); toast('Admissão salva'); });
-  v.querySelectorAll('[data-des]').forEach(i => i.onchange = () => { db.pessoas[i.dataset.des].desligamento = i.value; save(); toast('Desligamento salvo'); });
+  v.querySelectorAll('[data-des]').forEach(i => i.onchange = () => { db.pessoas[i.dataset.des].desligamento = i.value; save(); toast(i.value ? 'Desligamento salvo' : 'Colaborador incluído de volta'); render(); });
   v.querySelectorAll('[data-fol]').forEach(b => b.onclick = () => {
     const n = b.dataset.fol, meses = Object.keys(db.meses).sort(), atual = monthKey(turnoAtual());
     const k = db.meses[atual] && db.meses[atual].nomes.includes(n) ? atual : meses.reverse().find(m => db.meses[m].nomes.includes(n));
