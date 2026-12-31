@@ -45,7 +45,8 @@ A base de cada mês é o **arquivo de folgas da empresa** (.xlsx).
    - Saída antecipada sem aviso (não conta como ausência no efetivo)
    - Afastamento (INSS): tira a pessoa dos escalados a partir do início; deixe o último dia em branco enquanto ela estiver afastada
    - Vendeu a folga: aparece só para quem está de folga na escala; a pessoa sai da folga e conta como escalada e presente (não é ocorrência)
-   - Folga fora da escala: dá folga em um dia que não era folga na escala, por um ou mais dias; conta como folga (não é ausência nem banco de horas)
+   - Trabalhando: aparece só para quem está de folga na escala e veio trabalhar sem vender a folga; conta como escalada e presente (não é ocorrência nem folga vendida)
+   - Folga: dá folga em um dia que não era folga na escala, por um ou mais dias; conta como folga (não é ausência nem banco de horas)
 5. Qualquer lançamento pode ser editado ou excluído depois em **Lançamentos**.
 6. **Relatório:** traz o mês do dia 1 ao último dia ou a **competência do RH (dia 26 a 25)**. Escolha no próprio relatório ou em **Ajustes**. Ele mostra:
    - escalados × presentes;

@@ -334,7 +334,7 @@ const ICONS = {
 };
 const ic = (n, cls='') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
 /* versão do app: muda a cada atualização publicada */
-const APP_VERSION = '2026.12.31-1';
+const APP_VERSION = '2026.12.31-2';
 /* procura versão nova ao abrir e sempre que o app volta para a tela (o app Android só retoma a página) */
 async function checarAtualizacao(manual){
   try{
@@ -366,12 +366,13 @@ const TIPOS = [
   {id:'saida', nome:'Saída antecipada sem aviso', cor:'--c-saida', icone:'logout', naoAusencia:true},
   {id:'afastamento', nome:'Afastamento (INSS)', cor:'--c-afast', icone:'activity', multi:true, aberto:true},
   {id:'venda_folga', nome:'Vendeu a folga', cor:'--c-venda', icone:'briefcase', naoAusencia:true, trabalho:true},
-  {id:'folga_extra', nome:'Folga fora da escala', cor:'--c-folga', icone:'coffee', naoAusencia:true, multi:true, folga:true},
+  {id:'trab_folga', nome:'Trabalhando', cor:'--accent', icone:'user-check', naoAusencia:true, trabalho:true},
+  {id:'folga_extra', nome:'Folga', cor:'--c-folga', icone:'coffee', naoAusencia:true, multi:true, folga:true},
 ];
-/* tipos de ocorrência (sem a folga vendida, que é trabalho, e sem a folga fora da escala, que é folga) */
+/* tipos de ocorrência (sem quem trabalhou na folga, com ou sem venda, e sem a folga dada fora da escala) */
 const TIPOS_OC = TIPOS.filter(t => !t.trabalho && !t.folga);
 /* tipos que valem sempre para o turno inteiro */
-const SEM_PARCIAL = ['afastamento','venda_folga','folga_extra'];
+const SEM_PARCIAL = ['afastamento','venda_folga','trab_folga','folga_extra'];
 /* medidas do RH: só para quem faltou ou saiu antes */
 const COM_MEDIDA = ['falta','ausencia','saida'];
 const TIPO = Object.fromEntries(TIPOS.map(t=>[t.id,t]));
@@ -435,9 +436,11 @@ function emFerias(nome, data){ return db.ferias.some(f => f.nome===nome && data>
 function folgaEscala(nome, data){ const m = db.meses[monthKey(data)]; return !!(m && m.folgas[nome] && m.folgas[nome].includes(dayOf(data))); }
 /* folga vendida: estava de folga na escala, vendeu e veio trabalhar */
 function vendeu(nome, data){ return db.lanc.some(l => l.tipo==='venda_folga' && l.nome===nome && l.data===data); }
+/* estava de folga na escala e veio trabalhar, tendo vendido a folga ou não */
+function veioNaFolga(nome, data){ return db.lanc.some(l => TIPO[l.tipo]?.trabalho && l.nome===nome && l.data===data); }
 /* folga dada fora da escala: conta como folga normal, não é ocorrência nem banco de horas */
 function folgaExtra(nome, data){ return db.lanc.some(l => l.tipo==='folga_extra' && l.nome===nome && cobre(l,data)); }
-function folga(nome, data){ return (folgaEscala(nome, data) && !vendeu(nome, data)) || folgaExtra(nome, data); }
+function folga(nome, data){ return (folgaEscala(nome, data) && !veioNaFolga(nome, data)) || folgaExtra(nome, data); }
 /* desligado: já passou da data de desligamento. Fica fora de tudo, a não ser que "Incluir desligados" esteja ligado */
 function desligado(nome){ const d = pessoa(nome).desligamento; return !!d && d <= turnoAtual(); }
 function escondido(nome){ return !db.config.incluirDesligados && desligado(nome); }
@@ -544,7 +547,7 @@ function rTurno(){
   <div class="roster">${grupos.escalado.map(n=>card(n,'escalado')).join('') || '<div class="hint">Ninguém escalado neste dia.</div>'}</div>`;
   if(grupos.ferias.length) html += `<div class="section-label"><h3>${ic('sun')}Em férias</h3></div><div class="roster">${grupos.ferias.map(n=>card(n,'ferias')).join('')}</div>`;
   if(grupos.afastado.length) html += `<div class="section-label"><h3>${ic('activity')}Em afastamento</h3><span class="hint">Toque no nome para informar o último dia quando voltar</span></div><div class="roster">${grupos.afastado.map(n=>card(n,'afastado')).join('')}</div>`;
-  if(grupos.folga.length) html += `<details class="panel"><summary class="eyebrow" style="cursor:pointer">Folga neste dia (${grupos.folga.length}) · toque no nome se vendeu a folga ou para alterar</summary><div class="roster" style="margin-top:10px">${grupos.folga.map(n=>card(n,'folga')).join('')}</div></details>`;
+  if(grupos.folga.length) html += `<details class="panel"><summary class="eyebrow" style="cursor:pointer">Folga neste dia (${grupos.folga.length}) · toque no nome se veio trabalhar</summary><div class="roster" style="margin-top:10px">${grupos.folga.map(n=>card(n,'folga')).join('')}</div></details>`;
   html += `<div class="row no-print"><button class="btn" id="copiar-dia">${ic('copy')}Copiar resumo do turno</button></div>`;
   v.innerHTML = html; bindTurno();
 }
@@ -558,15 +561,15 @@ function bindTurno(){
   v.querySelectorAll('[data-go]').forEach(b => b.onclick = () => location.hash = b.dataset.go);
   v.querySelectorAll('.person').forEach(b => b.onclick = () => {
     const n = b.dataset.nome, ls = lancDoDia(n, state.dia);
-    if(b.dataset.folga && !ls.length){ abrirLanc({nome:n, data:state.dia}, 'Está de folga neste dia. Se vendeu a folga e veio trabalhar, escolha "Vendeu a folga".'); return; }
+    if(b.dataset.folga && !ls.length){ abrirLanc({nome:n, data:state.dia}, 'Está de folga neste dia. Se veio trabalhar, escolha "Vendeu a folga" ou "Trabalhando" (sem venda).'); return; }
     abrirLanc(ls[0] || {nome:n, data:state.dia});
   });
   $('#copiar-dia',v) && ($('#copiar-dia',v).onclick = () => copiar(resumoDia(state.dia)));
 }
 const PLURAL = {ausencia:'ausências a definir', falta:'faltas injustificadas', atestado:'atestados', banco:'banco de horas', suspensao:'suspensões',
   treinamento:'em treinamento', abono_feriado:'liberados do feriado', abono_exame:'abonos', dia_haver:'dias a haver',
-  saida:'saídas antecipadas sem aviso', afastamento:'em afastamento (INSS)', venda_folga:'venderam a folga e vieram trabalhar'};
-const SINGULAR = {venda_folga:'vendeu a folga e veio trabalhar', treinamento:'em treinamento', ausencia:'ausência a definir', abono_feriado:'liberado do feriado', afastamento:'em afastamento (INSS)'};
+  saida:'saídas antecipadas sem aviso', afastamento:'em afastamento (INSS)', venda_folga:'venderam a folga e vieram trabalhar', trab_folga:'trabalhando no dia de folga'};
+const SINGULAR = {venda_folga:'vendeu a folga e veio trabalhar', trab_folga:'trabalhando no dia de folga', treinamento:'em treinamento', ausencia:'ausência a definir', abono_feriado:'liberado do feriado', afastamento:'em afastamento (INSS)'};
 const nomeProprio = n => String(n).toLowerCase().split(' ').map((w,i) => i && /^(de|da|do|das|dos|e)$/.test(w) ? w : w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
 /* Resumo no formato usado no grupo: setor e data, folgas, ocorrências com nomes, total do setor */
 function resumoDia(d){
@@ -598,7 +601,8 @@ function abrirLanc(l, aviso){
       ${f.tipo==='afastamento'?'<div class="hint" style="margin-top:6px">Afastamento (INSS): a pessoa sai da contagem de escalados a partir deste dia. Deixe o último dia em branco enquanto estiver afastada.</div>':''}
       ${f.tipo==='saida'?'<div class="hint" style="margin-top:6px">Saída antecipada não conta como ausência no efetivo do dia.</div>':''}
       ${f.tipo==='venda_folga'?'<div class="hint" style="margin-top:6px">Vendeu a folga e veio trabalhar: sai da folga e conta como escalado e presente neste turno. Se não veio, não lance nada.</div>':''}
-      ${f.tipo==='folga_extra'?'<div class="hint" style="margin-top:6px">Folga dada fora da escala: conta como folga normal. Não é ausência nem banco de horas. Para desfazer, exclua este lançamento.</div>':''}</div>
+      ${f.tipo==='trab_folga'?'<div class="hint" style="margin-top:6px">Veio trabalhar no dia de folga, sem vender a folga: sai da folga e conta como escalado e presente. Para desfazer, exclua este lançamento.</div>':''}
+      ${f.tipo==='folga_extra'?'<div class="hint" style="margin-top:6px">Folga neste dia, mesmo sem estar na escala: conta como folga normal. Não é ausência nem banco de horas. Para desfazer, exclua este lançamento.</div>':''}</div>
       ${SEM_PARCIAL.includes(f.tipo)?'':`<div class="row"><span class="eyebrow">Duração</span><div class="seg"><button type="button" data-p="0" aria-pressed="${!f.parcial}">Turno inteiro</button><button type="button" data-p="1" aria-pressed="${f.parcial}">Parcial</button></div></div>`}
       ${f.parcial?`<div class="grid2"><label class="f">Saiu / início<input type="time" id="s-ini" value="${f.inicio}"></label><label class="f">Até / fim<input type="time" id="s-fim" value="${f.fim}"></label></div>`:''}
       ${t&&t.multi&&!f.parcial?`<label class="f">${t.aberto?'Último dia do afastamento (em branco = ainda afastado)':(f.tipo==='folga_extra'?'Último dia de folga (se for mais de um)':'Último dia (se for mais de um turno)')}<input type="date" id="s-ate" value="${f.ate||''}" min="${f.data}"></label>`:''}
@@ -703,11 +707,12 @@ function calcMes(k){
   const deslig = Object.entries(db.pessoas).filter(([n,p])=>p.desligamento && p.desligamento>=ini && p.desligamento<=fim && !escondido(n)).map(([n,p])=>({nome:n,data:p.desligamento}));
   const ferias = db.ferias.filter(f => f.inicio <= fim && f.fim >= ini).filter(f => !escondido(f.nome));
   const vendas = db.lanc.filter(l => l.tipo==='venda_folga' && l.data>=ini && l.data<=fim && folgaEscala(l.nome,l.data) && !escondido(l.nome)).sort((a,b)=>a.data.localeCompare(b.data)||a.nome.localeCompare(b.nome));
+  const trab = db.lanc.filter(l => l.tipo==='trab_folga' && l.data>=ini && l.data<=fim && folgaEscala(l.nome,l.data) && !escondido(l.nome)).sort((a,b)=>a.data.localeCompare(b.data)||a.nome.localeCompare(b.nome));
   /* folgas dadas fora da escala, uma linha por dia (só os dias que não eram folga na escala) */
   const extras = [...new Map(db.lanc.filter(l => l.tipo==='folga_extra' && l.data<=fim && fimL(l)>=ini && !escondido(l.nome)).flatMap(l => {
     const r = []; for(let d = l.data<ini?ini:l.data, f = fimL(l)>fim?fim:fimL(l); d <= f; d = addDays(d,1)) if(!folgaEscala(l.nome,d) && !emFerias(l.nome,d)) r.push([l.nome+'|'+d, {nome:l.nome, data:d, obs:l.obs||''}]);
     return r; })).values()].sort((a,b)=>a.data.localeCompare(b.data)||a.nome.localeCompare(b.nome));
-  return {k, nd, ini, fim, ref, vendas, extras, dias, fech, nomes, doMes, porTipo, porPessoa:Object.values(porPessoa).sort((a,b)=>b.total-a.total||a.nome.localeCompare(b.nome)),
+  return {k, nd, ini, fim, ref, vendas, trab, extras, dias, fech, nomes, doMes, porTipo, porPessoa:Object.values(porPessoa).sort((a,b)=>b.total-a.total||a.nome.localeCompare(b.nome)),
     semana, reincidentes, emendas, medidas, admissoes, deslig, ferias, lim,
     esperadoMedio: media(fech.map(x=>x.esperado)), realMedio: media(fech.map(x=>x.real)),
     presenca: media(fech.map(x=>x.esperado? x.real/x.esperado : 1)), pend: doMes.filter(l=>l.tipo==='ausencia').length};
@@ -796,6 +801,7 @@ function rRel(){
   const kp = (l,val,cls='',i='') => `<div class="kpi ${cls}"><div class="l">${i?ic(i):''}${l}</div><div class="v num">${val}</div></div>`;
   const pres = c.presenca;
   const pp = {}; c.vendas.forEach(x => (pp[x.nome] ||= []).push(x.data));
+  const pt = {}; c.trab.forEach(x => (pt[x.nome] ||= []).push(x.data));
   const pe = {}; c.extras.forEach(x => (pe[x.nome] ||= []).push(x.data));
   const SEC = [
     {id:'resumo', t:'Resumo do período', i:'target', cor:'--accent', n:pct(pres), d:'Presença, ocorrências e faltas',
@@ -838,9 +844,12 @@ function rRel(){
     {id:'vendas', t:'Folgas vendidas', i:'briefcase', cor:'--c-venda', n:c.vendas.length, d:'Quem vendeu a folga e veio',
       h:() => `    <div class="panel"><p class="hint">Quem vendeu a folga e veio trabalhar, com os dias</p>
       ${c.vendas.length ? '' : '<div class="hint">Ninguém vendeu a folga no período.</div>'}<div class="list" style="margin-top:8px">${Object.entries(pp).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0])).map(([n,ds])=>`<div class="item" style="cursor:default"><span class="main"><span class="t1">${esc(n)}</span><br><span class="t2 num">${ds.map(x=>br(x).slice(0,5)).join(', ')}</span></span><span class="pill" style="--c:var(--c-venda)">${ds.length}</span></div>`).join('')}</div></div>`},
-    {id:'extras', t:'Folgas fora da escala', i:'coffee', cor:'--c-folga', n:c.extras.length, d:'Folgas dadas além da escala',
-      h:() => `    <div class="panel"><p class="hint">Quem recebeu folga fora da escala, com os dias. Não conta como ausência nem banco de horas.</p>
-      ${c.extras.length ? '' : '<div class="hint">Nenhuma folga fora da escala no período.</div>'}<div class="list" style="margin-top:8px">${Object.entries(pe).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0])).map(([n,ds])=>`<div class="item" style="cursor:default"><span class="main"><span class="t1">${esc(n)}</span><br><span class="t2 num">${ds.map(x=>br(x).slice(0,5)).join(', ')}</span></span><span class="pill" style="--c:var(--c-folga)">${ds.length}</span></div>`).join('')}</div></div>`},
+    {id:'trabfolga', t:'Trabalharam na folga', i:'user-check', cor:'--accent', n:c.trab.length, d:'Vieram na folga, sem venda',
+      h:() => `    <div class="panel"><p class="hint">Quem veio trabalhar no dia de folga sem vender a folga, com os dias</p>
+      ${c.trab.length ? '' : '<div class="hint">Ninguém trabalhou na folga sem venda no período.</div>'}<div class="list" style="margin-top:8px">${Object.entries(pt).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0])).map(([n,ds])=>`<div class="item" style="cursor:default"><span class="main"><span class="t1">${esc(n)}</span><br><span class="t2 num">${ds.map(x=>br(x).slice(0,5)).join(', ')}</span></span><span class="pill" style="--c:var(--accent)">${ds.length}</span></div>`).join('')}</div></div>`},
+    {id:'extras', t:'Folgas lançadas', i:'coffee', cor:'--c-folga', n:c.extras.length, d:'Folgas dadas além da escala',
+      h:() => `    <div class="panel"><p class="hint">Quem recebeu folga além da escala, com os dias. Não conta como ausência nem banco de horas.</p>
+      ${c.extras.length ? '' : '<div class="hint">Nenhuma folga lançada no período.</div>'}<div class="list" style="margin-top:8px">${Object.entries(pe).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0])).map(([n,ds])=>`<div class="item" style="cursor:default"><span class="main"><span class="t1">${esc(n)}</span><br><span class="t2 num">${ds.map(x=>br(x).slice(0,5)).join(', ')}</span></span><span class="pill" style="--c:var(--c-folga)">${ds.length}</span></div>`).join('')}</div></div>`},
     {id:'movimentacao', t:'Movimentação', i:'swap', cor:'--c-folga', n:c.admissoes.length + c.deslig.length, d:'Admissões e desligamentos',
       h:() => `    <div class="panel">
       <div class="list" style="margin-top:8px">${[...c.admissoes.map(a=>`<div class="item" style="cursor:default"><span class="pill" style="--c:var(--accent)">Admissão</span><span class="main t1">${esc(a.nome)}</span><span class="t2 num">${br(a.data)}</span></div>`),
@@ -898,7 +907,7 @@ function exportarExcel(c){
   const resumo = [['Usina de Laticínios Jussara — Turno da noite'],[`Relatório mensal — ${setor}`],[`${modoRH()?'Competência ':''}${monthName(c.k)} (${br(c.ini)} a ${br(c.fim)})`],[],
     ['Indicador','Valor'],['Quadro ideal', Number(db.config.quadroIdeal)||''],['Esperado (média)', c.esperadoMedio==null?'':+c.esperadoMedio.toFixed(1)],
     ['Presentes (média)', c.realMedio==null?'':+c.realMedio.toFixed(1)],['Presença média', c.presenca==null?'':+c.presenca.toFixed(3)],
-    ['Ocorrências (registros)', c.doMes.length],...(c.pend ? [['Ausências a definir', c.pend]] : []),['Folgas vendidas', c.vendas.length],['Folgas fora da escala', c.extras.length],[],
+    ['Ocorrências (registros)', c.doMes.length],...(c.pend ? [['Ausências a definir', c.pend]] : []),['Folgas vendidas', c.vendas.length],['Trabalharam na folga (sem venda)', c.trab.length],['Folgas lançadas', c.extras.length],[],
     ['Tipo','Registros','Turnos no mês'], ...TIPOS_OC.map(t=>[t.nome, c.porTipo[t.id].reg, c.porTipo[t.id].dias]),[],
     ['Reincidentes', `${c.lim}+ faltas em 30 dias`], ...c.reincidentes.map(([n,q])=>[n,q]),[],
     ['Emendas de folga','Data'], ...c.emendas.map(l=>[l.nome, parse(l.data)])];
@@ -912,8 +921,10 @@ function exportarExcel(c){
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(lan, {cellDates:true}), 'Lançamentos');
   const ven = [['Data','Dia','Colaborador'], ...c.vendas.map(v=>[parse(v.data), WD[parse(v.data).getDay()], v.nome])];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ven, {cellDates:true}), 'Folgas vendidas');
+  const trb = [['Data','Dia','Colaborador','Observação'], ...c.trab.map(v=>[parse(v.data), WD[parse(v.data).getDay()], v.nome, v.obs||''])];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(trb, {cellDates:true}), 'Trabalharam na folga');
   const ext = [['Data','Dia','Colaborador','Observação'], ...c.extras.map(v=>[parse(v.data), WD[parse(v.data).getDay()], v.nome, v.obs])];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ext, {cellDates:true}), 'Folgas fora da escala');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ext, {cellDates:true}), 'Folgas lançadas');
   wb.SheetNames.forEach(n => { const ws = wb.Sheets[n]; ws['!cols'] = [{wch:34},{wch:14},{wch:14},{wch:14},{wch:14},{wch:12},{wch:12},{wch:18},{wch:40},{wch:12}]; });
   const nomeArq = `Relatorio_${setor.replace(/[^\wÀ-ú-]+/g,'_')}_${c.k}.xlsx`;
   if(window.Android && Android.salvar){ Android.salvar(nomeArq, XLSX.write(wb, {bookType:'xlsx', type:'base64', cellDates:true}), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); return; }
